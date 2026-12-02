@@ -44,6 +44,25 @@ Proyecto de Título TIHI84 — Pablo Sabat Núñez, Agatha Díaz, Benjamín Rebo
 
 ---
 
+## Instalación rápida en Windows
+
+Abra **PowerShell** (no requiere administrador) y pegue:
+
+```powershell
+irm https://raw.githubusercontent.com/AgathaSDB/BfishPrototipo/main/scripts/windows/instalar.ps1 | iex
+```
+
+Instala Git y Python 3.12 si faltan, clona el proyecto en `%USERPROFILE%\BfishPrototipo`, crea el entorno
+virtual, instala las dependencias y prepara la base de datos con usuarios demo. Luego:
+
+```powershell
+cd $env:USERPROFILE\BfishPrototipo
+powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
+# con el iPhone por WiFi:  ... iniciar_demo.ps1 -Fuente http://IP-DEL-IPHONE:4747/video
+```
+
+Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File scripts\windows\instalar.ps1 -ConYolo`.
+
 ## Opción A — Demo local sin Docker (recomendada para probar con el iPhone)
 
 Requisitos: Python 3.12 y Git. Usa SQLite y comunicación HTTP para no instalar PostgreSQL ni Redis.

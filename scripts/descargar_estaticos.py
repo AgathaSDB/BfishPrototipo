@@ -24,9 +24,9 @@ def main() -> int:
     for nombre, url in ARCHIVOS.items():
         ruta = DESTINO / nombre
         if ruta.exists() and ruta.stat().st_size > 0:
-            print(f"✓ {nombre} ya existe")
+            print(f"[ok] {nombre} ya existe")
             continue
-        print(f"↓ {nombre}")
+        print(f"[descargando] {nombre}")
         with urllib.request.urlopen(url, timeout=30) as respuesta:  # noqa: S310 - URL fija
             ruta.write_bytes(respuesta.read())
     print(f"Listo: {DESTINO}")

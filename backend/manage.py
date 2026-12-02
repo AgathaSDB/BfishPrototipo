@@ -6,6 +6,11 @@ import sys
 
 
 def main():
+    if sys.platform == "win32":
+        # Twisted (Daphne) requiere un bucle de eventos selector en Windows.
+        import asyncio
+
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bfish.settings")
     from django.core.management import execute_from_command_line
 
