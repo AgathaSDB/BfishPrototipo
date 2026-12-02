@@ -1,0 +1,61 @@
+# Integración continua: PEP 8 (Ruff), migraciones, pruebas y cobertura > 80 %.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: bfish
+          POSTGRES_USER: bfish
+          POSTGRES_PASSWORD: bfish
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bfish" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DB: postgres
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: bfish
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Estándar PEP 8 (Ruff)
+        run: ruff check .. && ruff format --check ..
+      - name: Migraciones al día con los modelos
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: bfish.settings_test
+      - name: Pruebas de caja blanca + cobertura (> 80 %)
+        run: pytest --cov --cov-report=term-missing --cov-report=xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: backend/coverage.xml
+
+  vision:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: vision
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "opencv-python-headless>=4.10" "numpy>=1.26" pytest
+      - name: Pruebas del motor de visión (tracking y conteo)
+        run: pytest -q tests

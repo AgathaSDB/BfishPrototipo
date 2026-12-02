@@ -1,0 +1,22 @@
+# Verificación del estándar PEP 8 (Sección 5.2) con Ruff.
+line-length = 110
+target-version = "py312"
+extend-exclude = ["backend/calidad/migrations"]
+
+[lint]
+select = ["E", "W", "F", "I", "N", "B", "UP", "BLE", "S"]
+ignore = [
+    "S101",   # assert en pruebas
+    "S311",   # random no criptográfico (simulador)
+    "S104",   # 0.0.0.0 es intencional en contenedores
+    "S603", "S607",
+    "N818",   # excepciones con prefijo en español (ErrorNegocio)
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "N802"]
+"backend/bfish/settings*.py" = ["S105"]
+"backend/calidad/management/commands/crear_usuarios_demo.py" = ["S107"]
+
+[lint.isort]
+known-first-party = ["bfish", "calidad", "bfish_vision"]

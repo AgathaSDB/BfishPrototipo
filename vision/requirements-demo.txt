@@ -1,0 +1,3 @@
+# Dependencias mínimas para el modo demostración (detector simulado, sin YOLO ni GPU)
+opencv-python>=4.10
+numpy>=1.26

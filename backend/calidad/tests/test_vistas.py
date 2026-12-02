@@ -1,0 +1,215 @@
+"""Pruebas de control de acceso por rol, vistas web, API y reportes."""
+
+import time
+
+import pytest
+from django.core.management import call_command
+from django.urls import reverse
+
+from calidad import services
+from calidad.models import Alerta, TipoAlerta, UsuarioRoles
+
+pytestmark = pytest.mark.django_db
+CLAVE = "ClaveSegura#2026"
+
+
+def ingresar(client, usuario):
+    assert client.login(username=usuario.username, password=CLAVE)
+    return client
+
+
+# ----------------------------------------------------------- autenticación y RBAC
+def test_dashboard_exige_sesion(client, config):
+    r = client.get(reverse("dashboard"))
+    assert r.status_code == 302 and reverse("login") in r["Location"]
+
+
+def test_login_con_cuenta_deshabilitada_falla(client, operario):
+    operario.activo = False
+    operario.save()
+    assert not client.login(username="op1", password=CLAVE)
+
+
+def test_operario_ve_el_dashboard(client, operario, turno):
+    r = ingresar(client, operario).get(reverse("dashboard"))
+    assert r.status_code == 200
+    assert b"RETIRAR PIEZA" in r.content
+    assert b"Cerrar turno" not in r.content  # sin controles de supervisor
+
+
+@pytest.mark.parametrize("nombre", ["umbrales", "reportes", "usuarios"])
+def test_operario_no_accede_a_funciones_restringidas(client, operario, config, nombre):
+    r = ingresar(client, operario).get(reverse(nombre))
+    assert r.status_code == 403
+
+
+def test_supervisor_accede_a_umbrales_y_reportes_pero_no_a_usuarios(client, supervisor, config):
+    ingresar(client, supervisor)
+    assert client.get(reverse("umbrales")).status_code == 200
+    assert client.get(reverse("reportes")).status_code == 200
+    assert client.get(reverse("usuarios")).status_code == 403
+
+
+def test_administrador_gestiona_usuarios(client, administrador, config):
+    ingresar(client, administrador)
+    assert client.get(reverse("usuarios")).status_code == 200
+    r = client.post(
+        reverse("usuario_nuevo"),
+        {
+            "username": "nuevo",
+            "rol": "OPERARIO",
+            "activo": "on",
+            "password1": "OtraClave#2026",
+            "password2": "OtraClave#2026",
+        },
+    )
+    assert r.status_code == 302
+    nuevo = UsuarioRoles.objects.get(username="nuevo")
+    assert nuevo.check_password("OtraClave#2026") and nuevo.rol == "OPERARIO"
+
+
+def test_administrador_no_puede_desactivarse_a_si_mismo(client, administrador, config):
+    ingresar(client, administrador)
+    r = client.post(
+        reverse("usuario_editar", args=[administrador.id_usuario]),
+        {"username": "adm1", "rol": "ADMINISTRADOR"},
+    )
+    assert r.status_code == 403
+    administrador.refresh_from_db()
+    assert administrador.activo
+
+
+def test_contrasenas_distintas_son_rechazadas(client, administrador, config):
+    ingresar(client, administrador)
+    r = client.post(
+        reverse("usuario_nuevo"),
+        {
+            "username": "x",
+            "rol": "OPERARIO",
+            "activo": "on",
+            "password1": "OtraClave#2026",
+            "password2": "Distinta#2026",
+        },
+    )
+    assert r.status_code == 200 and not UsuarioRoles.objects.filter(username="x").exists()
+
+
+# ----------------------------------------------------------- flujos del supervisor
+def test_abrir_turno_exige_verificacion_optica(client, supervisor, config):
+    ingresar(client, supervisor)
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Mañana"})
+    assert services.obtener_turno_activo() is None
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Mañana", "calibracion_verificada": "on"})
+    assert services.obtener_turno_activo().nombre_turno == "Mañana"
+
+
+def test_operario_no_puede_abrir_turno_por_post(client, operario, config):
+    r = ingresar(client, operario).post(
+        reverse("abrir_turno"), {"nombre_turno": "X", "calibracion_verificada": "on"}
+    )
+    assert r.status_code == 403
+
+
+def test_cerrar_turno_desde_la_web(client, supervisor, turno):
+    ingresar(client, supervisor).post(reverse("cerrar_turno", args=[turno.id_turno]))
+    turno.refresh_from_db()
+    assert turno.fecha_cierre is not None
+
+
+def test_ajuste_de_umbrales_desde_la_web(client, supervisor, turno):
+    ingresar(client, supervisor).post(
+        reverse("umbrales"),
+        {
+            "umbral_confianza": "0.7",
+            "umbral_merma": "2.5",
+            "min_filetes_merma": "30",
+        },
+    )
+    assert services.configuracion_publica() == {
+        "umbral_confianza": 0.7,
+        "umbral_merma": 2.5,
+        "min_filetes_merma": 30,
+    }
+    assert Alerta.objects.filter(tipo_alerta=TipoAlerta.AJUSTE_UMBRAL).count() == 2
+
+
+def test_registrar_medida_desde_la_web(client, supervisor, turno, cargar_filetes):
+    cargar_filetes(30, 5)
+    alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.MERMA_CRITICA)
+    ingresar(client, supervisor).post(
+        reverse("registrar_medida", args=[alerta.id_alerta]),
+        {
+            "decision": "NORMALIZADA",
+            "descripcion": "Se ajustó la fileteadora",
+        },
+    )
+    alerta.refresh_from_db()
+    assert alerta.medida_correctiva.descripcion == "Se ajustó la fileteadora"
+
+
+# ----------------------------------------------------------- reportes (< 3 s)
+def test_reportes_csv_y_pdf_en_menos_de_3_segundos(client, supervisor, config):
+    call_command("poblar_demo", turnos=100, filetes=30, semilla=1)
+    ingresar(client, supervisor)
+    for formato, tipo in [("csv", "text/csv"), ("pdf", "application/pdf")]:
+        inicio = time.perf_counter()
+        r = client.get(reverse("reportes"), {"formato": formato})
+        duracion = time.perf_counter() - inicio
+        assert r.status_code == 200 and r["Content-Type"].startswith(tipo)
+        assert duracion < 3.0, f"{formato} tardó {duracion:.2f} s"
+    contenido = client.get(reverse("reportes"), {"formato": "csv"}).content.decode()
+    assert len(contenido.strip().splitlines()) == 101  # encabezado + 100 turnos
+
+
+def test_reporte_html_y_filtro_de_fechas(client, supervisor, turno, cargar_filetes):
+    cargar_filetes(10, 1)
+    ingresar(client, supervisor)
+    r = client.get(reverse("reportes"))
+    assert r.status_code == 200 and r.context["resumen"]["total"] == 10
+    r = client.get(reverse("reportes"), {"desde": "2030-01-01", "hasta": "2020-01-01"})
+    assert r.status_code == 200 and r.context["form"].errors
+
+
+def test_detalle_csv_de_trazabilidad(client, supervisor, turno, cargar_filetes):
+    cargar_filetes(5, 2)
+    r = ingresar(client, supervisor).get(reverse("detalle_turno_csv", args=[turno.id_turno]))
+    lineas = r.content.decode().strip().splitlines()
+    assert lineas[0].startswith("id_filete;id_turno") and len(lineas) == 6
+
+
+# ----------------------------------------------------------- API
+def test_api_salud_rapida(client, db):
+    r = client.get("/api/salud/")
+    assert r.status_code == 200 and r.json()["base_datos"] is True
+    assert r.json()["tiempo_ms"] < 200
+
+
+def test_api_estado_para_polling(client, operario, turno, payload):
+    services.procesar_inferencia(payload("Defectuoso", "Hematoma", 0.9))
+    ingresar(client, operario)
+    datos = client.get("/api/estado/").json()
+    assert datos["turno"]["id_turno"] == turno.id_turno
+    assert datos["stats"]["defectuosos"] == 1
+    ultimo = datos["alertas"][0]["id_alerta"]
+    assert client.get(f"/api/estado/?desde_alerta={ultimo}").json()["alertas"] == []
+
+
+def test_api_estado_requiere_sesion(client, config):
+    assert client.get("/api/estado/").status_code == 403
+
+
+def test_api_sesion_para_nginx(client, operario):
+    assert client.get("/api/sesion/").status_code == 403
+    assert ingresar(client, operario).get("/api/sesion/").status_code == 204
+
+
+def test_api_latencia(client, operario):
+    ingresar(client, operario)
+    r = client.post(
+        "/api/latencia/",
+        {"id_filete": "x", "ts_captura_ms": 1000, "ts_render_ms": 1800},
+        content_type="application/json",
+    )
+    assert r.json()["latencia_ms"] == 800.0
+    r = client.post("/api/latencia/", {}, content_type="application/json")
+    assert r.status_code == 400

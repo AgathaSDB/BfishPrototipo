@@ -1,0 +1,6 @@
+# Motor de visión Bfish (Python 3.12)
+ultralytics>=8.3,<9      # YOLOv8 + ByteTrack (incluye PyTorch como dependencia)
+opencv-python>=4.10
+numpy>=1.26
+lap>=0.5.12              # asignación lineal usada por ByteTrack
+pyyaml>=6.0

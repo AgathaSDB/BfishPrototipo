@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes · Bfish{% endblock %}
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <form class="d-flex flex-wrap gap-2 align-items-end" method="get">
+    <div><label class="form-label small" for="id_desde">Desde</label>
+      <input class="form-control" type="date" id="id_desde" name="desde" value="{{ form.desde.value|default_if_none:'' }}"></div>
+    <div><label class="form-label small" for="id_hasta">Hasta</label>
+      <input class="form-control" type="date" id="id_hasta" name="hasta" value="{{ form.hasta.value|default_if_none:'' }}"></div>
+    <button class="btn btn-primary" type="submit">Filtrar</button>
+  </form>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-light" href="?{{ query }}{% if query %}&{% endif %}formato=csv">Exportar CSV</a>
+    <a class="btn btn-outline-light" href="?{{ query }}{% if query %}&{% endif %}formato=pdf">Exportar PDF</a>
+  </div>
+</div>
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-2"><div class="kpi"><div class="kpi-valor">{{ resumen.turnos }}</div><div class="kpi-etiqueta">Turnos</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-valor">{{ resumen.total }}</div><div class="kpi-etiqueta">Filetes inspeccionados</div></div></div>
+  <div class="col-6 col-lg-2"><div class="kpi"><div class="kpi-valor text-danger">{{ resumen.defectuosos }}</div><div class="kpi-etiqueta">Defectuosos</div></div></div>
+  <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-valor {% if resumen.tasa_merma > 2 %}text-danger{% else %}text-success{% endif %}">{{ resumen.tasa_merma }}%</div><div class="kpi-etiqueta">Merma del periodo (meta &lt; 2%)</div></div></div>
+  <div class="col-12 col-lg-2"><div class="kpi"><div class="kpi-valor">{{ resumen.alertas_merma }}</div><div class="kpi-etiqueta">Alertas críticas</div></div></div>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-dark table-striped table-hover align-middle">
+    <thead>
+      <tr><th>#</th><th>Turno</th><th>Inicio</th><th>Cierre</th><th>Responsable</th><th class="text-end">Total</th>
+        <th class="text-end">Defect.</th><th class="text-end">Merma</th><th class="text-end">Hemat.</th><th class="text-end">Espina</th>
+        <th class="text-end">Corte</th><th class="text-end">Descol.</th><th class="text-end">Alertas</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for t in turnos %}
+      <tr>
+        <td>{{ t.id_turno }}</td><td>{{ t.nombre_turno }}</td>
+        <td>{{ t.fecha_inicio|date:"d-m-Y H:i" }}</td><td>{{ t.fecha_cierre|date:"d-m-Y H:i"|default:"En curso" }}</td>
+        <td>{{ t.id_usuario.username }}</td><td class="text-end">{{ t.n_total }}</td><td class="text-end">{{ t.n_defectuosos }}</td>
+        <td class="text-end {% if t.tasa > 2 %}text-danger fw-bold{% endif %}">{{ t.tasa }}%</td>
+        <td class="text-end">{{ t.n_hematoma }}</td><td class="text-end">{{ t.n_espina }}</td>
+        <td class="text-end">{{ t.n_corte }}</td><td class="text-end">{{ t.n_descoloracion }}</td><td class="text-end">{{ t.n_alertas_merma }}</td>
+        <td><a class="btn btn-sm btn-outline-secondary" href="{% url 'detalle_turno_csv' t.id_turno %}" title="Trazabilidad filete a filete">CSV</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="14" class="text-secondary">No hay turnos en el periodo seleccionado.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

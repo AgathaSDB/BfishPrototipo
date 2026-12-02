@@ -1,0 +1,19 @@
+# Configuración del dataset exportado desde Roboflow en formato "YOLOv8".
+# Copie este archivo como data.yaml dentro de la carpeta del dataset exportado.
+#
+# Recomendación (KPI 1, prevención de data leakage): divida train/valid/test
+# por SESIÓN DE GRABACIÓN o LOTE, no por imagen aleatoria. Test = 10 % (100 imágenes).
+
+path: ../datasets/bfish
+train: train/images
+val: valid/images
+test: test/images
+
+# El orden de las clases debe coincidir con el etiquetado en Roboflow.
+# "filete" es obligatorio: permite el tracking y el conteo de piezas conformes.
+names:
+  0: filete
+  1: hematoma
+  2: espina
+  3: anomalia_corte
+  4: descoloracion

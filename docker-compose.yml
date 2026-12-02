@@ -1,0 +1,127 @@
+# Sistema Automatizado de Control de Calidad Bfish — despliegue On-Premise.
+#
+#   docker compose up -d --build                    # backend + dashboard (sin motor de visión)
+#   docker compose --profile vision up -d --build   # + motor de visión en contenedor (CPU)
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile vision up -d
+#                                                   # + motor de visión con GPU NVIDIA (servidor de planta)
+name: bfish
+
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  restart: always
+  environment: &backend-env
+    POSTGRES_HOST: db
+    REDIS_URL: redis://redis:6379/0
+  volumes:
+    - buffer:/app/buffer
+    - logs:/app/logs
+
+services:
+  certificados:
+    image: alpine:3.20
+    volumes:
+      - certs:/certs
+    command: >
+      sh -c "[ -f /certs/bfish.crt ] && exit 0;
+             apk add --no-cache openssl >/dev/null &&
+             openssl req -x509 -nodes -newkey rsa:2048 -days 825
+             -keyout /certs/bfish.key -out /certs/bfish.crt -subj '/CN=bfish.local'
+             -addext 'subjectAltName=DNS:localhost,DNS:bfish.local,IP:127.0.0.1,IP:192.168.10.10'"
+
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bfish}
+      POSTGRES_USER: ${POSTGRES_USER:-bfish}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      EJECUTAR_MIGRACIONES: "true"
+    command: ["daphne", "-b", "0.0.0.0", "-p", "8000", "bfish.asgi:application"]
+    volumes:
+      - buffer:/app/buffer
+      - logs:/app/logs
+      - static:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/salud/"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  ingesta:
+    <<: *backend
+    command: ["python", "manage.py", "ingesta_tcp"]
+    ports:
+      # Publicado solo en el propio servidor para un motor de visión nativo (p. ej., iPhone en Mac).
+      - "${INGESTA_PUBLICAR_EN:-127.0.0.1}:9500:9500"
+    depends_on:
+      web:
+        condition: service_healthy
+
+  vision:
+    build: ./vision
+    profiles: ["vision"]
+    restart: always
+    env_file: .env
+    environment:
+      BACKEND_HOST: ingesta
+      VISION_TRANSPORTE: tcp
+    volumes:
+      - ./vision/modelos:/app/modelos:ro
+      - ./vision/videos:/app/videos:ro
+    depends_on:
+      - ingesta
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: always
+    environment:
+      VISION_UPSTREAM: ${VISION_UPSTREAM:-vision:8001}
+    ports:
+      - "80:80"
+      - "443:443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./nginx/bfish.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - static:/var/www/static:ro
+      - certs:/etc/nginx/certs:ro
+    depends_on:
+      certificados:
+        condition: service_completed_successfully
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  buffer:
+  logs:
+  static:
+  certs:

@@ -1,0 +1,111 @@
+"""Pruebas del detector simulado, la fuente resiliente, el streaming y el emisor TCP."""
+
+import json
+import socket
+import threading
+import time
+
+import numpy as np
+
+from bfish_vision.agregador import AgregadorFiletes
+from bfish_vision.detectores import DetectorSimulado
+from bfish_vision.emisor import EmisorTCP
+from bfish_vision.fuentes import FuenteResiliente, FuenteSintetica, FuenteVideo
+from bfish_vision.streaming import BufferFotograma
+
+
+def test_detector_simulado_produce_filetes_con_track_y_defectos():
+    det = DetectorSimulado(640, 360, prob_defecto=1.0, velocidad_px_s=2000, intervalo_s=0.01, semilla=1)
+    frame = np.zeros((360, 640, 3), dtype=np.uint8)
+    vistos = []
+    for _ in range(5):
+        vistos += det.detectar(frame)
+        time.sleep(0.02)
+    filetes = [d for d in vistos if d.clase == "filete"]
+    defectos = [d for d in vistos if d.clase != "filete"]
+    assert filetes and all(d.track_id is not None for d in filetes)
+    assert defectos
+    assert frame.any(), "el simulador debe dibujar los filetes sobre el fotograma"
+
+
+def test_pipeline_simulado_completo_emite_filetes():
+    fuente = FuenteSintetica(320, 180, fps=200)
+    fuente.abrir()
+    det = DetectorSimulado(320, 180, prob_defecto=0.5, velocidad_px_s=3000, intervalo_s=0.02, semilla=3)
+    ag = AgregadorFiletes(320)
+    emitidos = []
+    for i in range(150):
+        ok, frame, ts = fuente.leer()
+        assert ok
+        emitidos += ag.procesar(det.detectar(frame), i, ts)
+    assert len(emitidos) >= 3
+    assert {e.resultado for e in emitidos} <= {"Conforme", "Defectuoso"}
+
+
+class FuenteQueFalla(FuenteVideo):
+    nombre = "falla"
+
+    def __init__(self):
+        self.aperturas = 0
+        self.lecturas = 0
+
+    def abrir(self):
+        self.aperturas += 1
+        return self.aperturas > 1  # el primer intento falla
+
+    def leer(self):
+        self.lecturas += 1
+        return True, np.zeros((2, 2, 3), np.uint8), 1.0
+
+    def cerrar(self):
+        pass
+
+
+def test_fuente_resiliente_reintenta_sin_bloquear():
+    interna = FuenteQueFalla()
+    fuente = FuenteResiliente(interna, intervalo_reintento=0.05)
+    ok, _, _ = fuente.leer()
+    assert not ok and not fuente.conectada
+    time.sleep(0.06)
+    ok, frame, _ = fuente.leer()
+    assert ok and fuente.conectada and interna.aperturas == 2
+
+
+def test_buffer_fotograma_publica_jpeg():
+    buffer = BufferFotograma(ancho_max=100)
+    buffer.publicar(np.full((120, 200, 3), 128, np.uint8))
+    version, jpeg = buffer.esperar(0, timeout=0.1)
+    assert version == 1 and jpeg[:2] == b"\xff\xd8"
+
+
+def test_emisor_tcp_envia_json_por_linea_y_procesa_acuse():
+    servidor = socket.socket()
+    servidor.bind(("127.0.0.1", 0))
+    servidor.listen(1)
+    puerto = servidor.getsockname()[1]
+    recibidos = []
+
+    def backend_falso():
+        conexion, _ = servidor.accept()
+        lector = conexion.makefile("rb")
+        for _ in range(2):
+            mensaje = json.loads(lector.readline())
+            recibidos.append(mensaje)
+            acuse = {"ok": True, "config": {"umbral_confianza": 0.7}}
+            conexion.sendall((json.dumps(acuse) + "\n").encode())
+        conexion.close()
+
+    threading.Thread(target=backend_falso, daemon=True).start()
+    acuses = []
+    emisor = EmisorTCP("127.0.0.1", puerto, "secreto", al_recibir_acuse=acuses.append)
+    emisor.iniciar()
+    emisor.enviar({"tipo": "estado", "camara": "conectada"})
+    emisor.enviar({"tipo": "inferencia", "id_filete": "x"})
+    limite = time.time() + 3
+    while len(acuses) < 2 and time.time() < limite:
+        time.sleep(0.02)
+    emisor.detener()
+    servidor.close()
+    assert [m["tipo"] for m in recibidos] == ["estado", "inferencia"]
+    assert all(m["token"] == "secreto" for m in recibidos)
+    assert acuses[0]["config"]["umbral_confianza"] == 0.7

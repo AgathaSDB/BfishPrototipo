@@ -1,0 +1,120 @@
+/* Estilos de alto contraste para estaciones de planta (monitor Full HD 24"). */
+:root {
+  --bfish-salmon: #fa8072;
+  --bfish-fondo: #0d1117;
+  --bfish-panel: #161b22;
+}
+
+body {
+  background: var(--bfish-fondo);
+  font-size: 1.02rem;
+}
+
+.bfish-nav {
+  background: var(--bfish-panel);
+}
+
+.marca-punto {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--bfish-salmon);
+  margin-right: 0.25em;
+}
+
+.card {
+  background: var(--bfish-panel);
+}
+
+.kpi {
+  background: var(--bfish-panel);
+  border: 1px solid #30363d;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.kpi-valor {
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.kpi-etiqueta {
+  font-size: 0.8rem;
+  color: #9aa4ae;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stream-video {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #000;
+}
+
+.stream-sin-senal {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  color: #9aa4ae;
+  font-size: 1.2rem;
+}
+
+.stream-video.sin-senal + .stream-sin-senal {
+  display: flex;
+}
+
+.panel-alerta {
+  background: #c0392b;
+  color: #fff;
+  border-radius: 0.6rem;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.2);
+}
+
+.panel-alerta-titulo {
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.panel-alerta-detalle {
+  font-size: 1.4rem;
+}
+
+.panel-alerta-tiempo {
+  font-size: 2.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.parpadeo {
+  animation: parpadeo 0.5s ease-in-out 4;
+}
+
+@keyframes parpadeo {
+  50% {
+    background: #ff6b5a;
+  }
+}
+
+.lista-alertas {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+}
+
+.pantalla-login {
+  background: radial-gradient(circle at top, #1b2a3a, var(--bfish-fondo) 60%);
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parpadeo {
+    animation: none;
+  }
+}

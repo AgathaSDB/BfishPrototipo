@@ -1,0 +1,13 @@
+# Override para el servidor de planta (Dell Precision 3660 + NVIDIA RTX 3070).
+# Requiere controlador NVIDIA y NVIDIA Container Toolkit en Ubuntu Server 24.04.
+services:
+  vision:
+    environment:
+      VISION_DISPOSITIVO: "0"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

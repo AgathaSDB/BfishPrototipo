@@ -1,0 +1,196 @@
+"""Vistas web del Dashboard (Django Templates + Bootstrap)."""
+
+import logging
+import time
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from . import reportes, services
+from .forms import (
+    AperturaTurnoForm,
+    FiltroReporteForm,
+    MedidaCorrectivaForm,
+    UmbralesForm,
+    UsuarioForm,
+)
+from .models import Alerta, ConfiguracionSistema, LoteTurno, TipoAlerta, UsuarioRoles
+from .permisos import administrador_requerido, supervisor_requerido
+
+auditoria = logging.getLogger("bfish.auditoria")
+
+
+@login_required
+def dashboard(request):
+    turno = services.obtener_turno_activo()
+    pendientes = []
+    if turno and request.user.es_supervisor:
+        pendientes = turno.alertas.filter(
+            tipo_alerta=TipoAlerta.MERMA_CRITICA, medida_correctiva__isnull=True
+        ).order_by("-timestamp_alerta")
+    return render(
+        request,
+        "calidad/dashboard.html",
+        {
+            "turno": turno,
+            "stats": services.estadisticas_turno(turno) if turno else None,
+            "config": ConfiguracionSistema.actual(),
+            "form_apertura": AperturaTurnoForm(),
+            "form_medida": MedidaCorrectivaForm(),
+            "mermas_pendientes": pendientes,
+            # La pantalla de monitoreo permanece abierta durante el turno; las demás
+            # páginas expiran por inactividad (SESION_INACTIVIDAD_SEGUNDOS).
+            "monitoreo_continuo": True,
+        },
+    )
+
+
+@supervisor_requerido
+@require_POST
+def abrir_turno(request):
+    form = AperturaTurnoForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Debe indicar el nombre y confirmar la verificación óptica.")
+        return redirect("dashboard")
+    try:
+        turno = services.abrir_turno(request.user, form.cleaned_data["nombre_turno"])
+    except services.ErrorNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Turno «{turno.nombre_turno}» abierto. Línea habilitada.")
+    return redirect("dashboard")
+
+
+@supervisor_requerido
+@require_POST
+def cerrar_turno(request, id_turno):
+    turno = get_object_or_404(LoteTurno, pk=id_turno)
+    try:
+        services.cerrar_turno(turno, request.user)
+    except services.ErrorNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Turno #{turno.id_turno} cerrado y métricas consolidadas.")
+    return redirect("dashboard")
+
+
+@supervisor_requerido
+@require_POST
+def registrar_medida(request, id_alerta):
+    alerta = get_object_or_404(Alerta, pk=id_alerta)
+    form = MedidaCorrectivaForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Complete la decisión y la descripción de la medida.")
+        return redirect("dashboard")
+    try:
+        services.registrar_medida_correctiva(
+            request.user, alerta, form.cleaned_data["decision"], form.cleaned_data["descripcion"]
+        )
+    except services.ErrorNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Medida correctiva registrada en la bitácora de auditoría.")
+    return redirect("dashboard")
+
+
+@supervisor_requerido
+def umbrales(request):
+    config = ConfiguracionSistema.actual()
+    form = UmbralesForm(request.POST or None, instance=ConfiguracionSistema.actual())
+    if request.method == "POST" and form.is_valid():
+        services.ajustar_umbrales(
+            request.user,
+            form.cleaned_data["umbral_confianza"],
+            form.cleaned_data["umbral_merma"],
+            form.cleaned_data["min_filetes_merma"],
+        )
+        messages.success(request, "Umbrales actualizados. El motor de visión los aplicará de inmediato.")
+        return redirect("umbrales")
+    historial = (
+        Alerta.objects.filter(tipo_alerta=TipoAlerta.AJUSTE_UMBRAL)
+        .select_related("id_usuario")
+        .order_by("-timestamp_alerta")[:20]
+    )
+    return render(request, "calidad/umbrales.html", {"form": form, "config": config, "historial": historial})
+
+
+@supervisor_requerido
+def reportes_view(request):
+    form = FiltroReporteForm(request.GET or None)
+    desde = hasta = None
+    if form.is_valid():
+        desde, hasta = form.cleaned_data.get("desde"), form.cleaned_data.get("hasta")
+    inicio = time.perf_counter()
+    turnos = list(reportes.turnos_en_rango(desde, hasta))
+    formato = request.GET.get("formato")
+    sello = timezone.localtime().strftime("%Y%m%d_%H%M")
+
+    if formato == "csv":
+        respuesta = HttpResponse(reportes.generar_csv(turnos), content_type="text/csv; charset=utf-8")
+        respuesta["Content-Disposition"] = f'attachment; filename="bfish_reporte_{sello}.csv"'
+    elif formato == "pdf":
+        pdf = reportes.generar_pdf(turnos, desde, hasta, request.user.username)
+        respuesta = HttpResponse(pdf, content_type="application/pdf")
+        respuesta["Content-Disposition"] = f'attachment; filename="bfish_reporte_{sello}.pdf"'
+    else:
+        for t in turnos:
+            t.tasa = reportes.tasa(t)
+        respuesta = render(
+            request,
+            "calidad/reportes.html",
+            {
+                "form": form,
+                "turnos": turnos,
+                "resumen": reportes.resumen_periodo(turnos),
+                "query": request.GET.urlencode(),
+            },
+        )
+    duracion = (time.perf_counter() - inicio) * 1000
+    respuesta["X-Tiempo-Generacion-ms"] = f"{duracion:.0f}"
+    if formato:
+        auditoria.info("REPORTE formato=%s usuario=%s ms=%.0f", formato, request.user.id_usuario, duracion)
+    return respuesta
+
+
+@supervisor_requerido
+def detalle_turno_csv(request, id_turno):
+    turno = get_object_or_404(LoteTurno, pk=id_turno)
+    respuesta = HttpResponse(reportes.generar_csv_detalle(turno), content_type="text/csv; charset=utf-8")
+    respuesta["Content-Disposition"] = f'attachment; filename="bfish_turno_{turno.id_turno}_filetes.csv"'
+    return respuesta
+
+
+@administrador_requerido
+def usuarios(request):
+    return render(request, "calidad/usuarios.html", {"usuarios": UsuarioRoles.objects.all()})
+
+
+@administrador_requerido
+def usuario_form(request, id_usuario=None):
+    instancia = get_object_or_404(UsuarioRoles, pk=id_usuario) if id_usuario else None
+    form = UsuarioForm(request.POST or None, instance=instancia)
+    if request.method == "POST" and form.is_valid():
+        if (
+            instancia
+            and instancia.pk == request.user.pk
+            and (not form.cleaned_data["activo"] or form.cleaned_data["rol"] != request.user.rol)
+        ):
+            raise PermissionDenied("No puede desactivar ni degradar su propia cuenta.")
+        usuario = form.save()
+        accion = "EDICION_USUARIO" if instancia else "ALTA_USUARIO"
+        auditoria.info(
+            "%s objetivo=%s rol=%s activo=%s por=%s",
+            accion,
+            usuario.id_usuario,
+            usuario.rol,
+            usuario.activo,
+            request.user.id_usuario,
+        )
+        messages.success(request, f"Usuario «{usuario.username}» guardado.")
+        return redirect("usuarios")
+    return render(request, "calidad/usuario_form.html", {"form": form, "instancia": instancia})

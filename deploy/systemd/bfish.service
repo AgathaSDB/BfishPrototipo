@@ -1,0 +1,15 @@
+[Unit]
+Description=Sistema Automatizado de Control de Calidad Bfish (Docker Compose)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/bfish-prototipo
+ExecStart=/usr/bin/docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile vision up -d
+ExecStop=/usr/bin/docker compose --profile vision down
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

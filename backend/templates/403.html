@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Acceso denegado · Bfish{% endblock %}
+{% block contenido %}
+<div class="text-center mt-5">
+  <h1 class="display-6">Acceso denegado</h1>
+  <p class="text-secondary">Su perfil no tiene privilegios para esta función. El intento quedó registrado.</p>
+  <a class="btn btn-primary" href="{% url 'dashboard' %}">Volver al monitoreo</a>
+</div>
+{% endblock %}

@@ -1,0 +1,2 @@
+# Solo cuando se disponga de la cámara Basler ace 2 GigE Vision (a2A4096-9gcIP67)
+pypylon>=4.0

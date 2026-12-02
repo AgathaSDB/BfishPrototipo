@@ -1,0 +1,9 @@
+[Unit]
+Description=Respaldo cifrado nocturno de PostgreSQL - Sistema Bfish
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/bfish-prototipo
+ExecStart=/opt/bfish-prototipo/scripts/respaldo_bd.sh

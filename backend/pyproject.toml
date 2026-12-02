@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "bfish.settings_test"
+python_files = ["test_*.py"]
+addopts = "-ra"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning:twisted.*"]
+
+[tool.coverage.run]
+source = ["calidad", "bfish"]
+omit = ["*/migrations/*", "*/tests/*", "bfish/wsgi.py", "bfish/asgi.py", "bfish/settings_test.py", "manage.py"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

@@ -1,0 +1,37 @@
+"""Descarga Bootstrap 5.3 y Chart.js 4 a backend/static/vendor/.
+
+La planta opera sin Internet (red aislada 192.168.10.0/24), por lo que las
+librerías del frontend se sirven localmente. Ejecutar una vez con conexión:
+
+    python scripts/descargar_estaticos.py
+"""
+
+import sys
+import urllib.request
+from pathlib import Path
+
+DESTINO = Path(__file__).resolve().parent.parent / "backend" / "static" / "vendor"
+
+ARCHIVOS = {
+    "bootstrap.min.css": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+    "bootstrap.bundle.min.js": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
+    "chart.umd.js": "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js",
+}
+
+
+def main() -> int:
+    DESTINO.mkdir(parents=True, exist_ok=True)
+    for nombre, url in ARCHIVOS.items():
+        ruta = DESTINO / nombre
+        if ruta.exists() and ruta.stat().st_size > 0:
+            print(f"✓ {nombre} ya existe")
+            continue
+        print(f"↓ {nombre}")
+        with urllib.request.urlopen(url, timeout=30) as respuesta:  # noqa: S310 - URL fija
+            ruta.write_bytes(respuesta.read())
+    print(f"Listo: {DESTINO}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

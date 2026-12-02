@@ -1,0 +1,10 @@
+[Unit]
+Description=Ventana de respaldo diaria 02:00 (SLA Servicio 2)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

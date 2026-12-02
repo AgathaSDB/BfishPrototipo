@@ -1,0 +1,74 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Bfish · Control de Calidad{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/bfish.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if user.is_authenticated %}
+<nav class="navbar navbar-expand-lg bfish-nav border-bottom border-secondary-subtle">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" href="{% url 'dashboard' %}">
+      <span class="marca-punto"></span> Bfish <span class="fw-light text-secondary">| Línea primaria</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+            aria-controls="menu" aria-expanded="false" aria-label="Menú">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="menu">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">Monitoreo</a></li>
+        {% if user.es_supervisor %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'reportes' %}">Reportes</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'umbrales' %}">Umbrales</a></li>
+        {% endif %}
+        {% if user.es_administrador %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'usuarios' %}">Usuarios</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Admin</a></li>
+        {% endif %}
+      </ul>
+      <span class="navbar-text me-3 small">
+        {{ user.username }} · <span class="badge text-bg-secondary">{{ user.get_rol_display }}</span>
+      </span>
+      <form method="post" action="{% url 'logout' %}" class="d-inline">
+        {% csrf_token %}
+        <button class="btn btn-outline-light btn-sm" type="submit">Salir</button>
+      </form>
+    </div>
+  </div>
+</nav>
+{% endif %}
+
+<main class="container-fluid py-3">
+  {% for mensaje in messages %}
+  <div class="alert alert-{% if mensaje.tags == 'error' %}danger{% else %}{{ mensaje.tags }}{% endif %} alert-dismissible fade show" role="alert">
+    {{ mensaje }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+  </div>
+  {% endfor %}
+  {% block contenido %}{% endblock %}
+</main>
+
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+{% if user.is_authenticated and not monitoreo_continuo %}
+<script>
+  // Expiración de sesión por inactividad en terminales de planta (ISO 27001 A.8.5).
+  (function () {
+    const limite = {{ SESION_SEGUNDOS }} * 1000;
+    let temporizador;
+    const reiniciar = () => {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(() => { window.location.href = "{% url 'login' %}?expirada=1"; }, limite);
+    };
+    ["click", "keydown", "mousemove", "touchstart"].forEach(e => document.addEventListener(e, reiniciar, {passive: true}));
+    reiniciar();
+  })();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>
