@@ -91,7 +91,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 
 .riel-usuario { margin-top: auto; border-top: 1px solid var(--linea-suave); padding: 16px 8px 0; }
 .riel-usuario .nombre { font-weight: 600; }
-.riel-usuario .rol { color: var(--texto-3); font-size: 0.85rem; margin-bottom: 10px; }
+.riel-usuario .riel-rol { color: var(--texto-3); font-size: 0.85rem; margin-bottom: 10px; }
 
 .contenido { min-width: 0; padding: 26px 32px 40px; }
 .cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
@@ -154,7 +154,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .tabla th { color: var(--texto-3); font-weight: 500; font-size: 0.85rem; text-align: left;
   padding: 10px 14px; border-bottom: 1px solid var(--linea); white-space: nowrap; }
-.tabla td { padding: 11px 14px; border-bottom: 1px solid var(--linea-suave); }
+.tabla td { padding: 11px 14px; border-bottom: 1px solid var(--linea-suave); white-space: nowrap; }
 .tabla tr:hover td { background: rgba(255, 255, 255, 0.015); }
 .tabla .num { text-align: right; }
 .tabla .fuera { color: var(--alerta); font-weight: 600; }
@@ -175,6 +175,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .visor img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
 .visor .sin-senal-texto { display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
   flex-direction: column; gap: 6px; color: var(--texto-2); text-align: center; padding: 24px; }
+.visor img.sin-senal { visibility: hidden; }
 .visor img.sin-senal + .sin-senal-texto { display: flex; }
 .visor.en-alerta { border-color: var(--alerta); box-shadow: 0 0 0 3px rgba(239, 90, 90, 0.55); }
 
@@ -255,7 +256,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   .marca { padding: 0 10px 0 0; } .marca-sub { display: none; }
   .nav-riel { flex-direction: row; } .nav-riel a span { display: none; }
   .riel-usuario { margin: 0 0 0 auto; border: 0; padding: 0; display: flex; gap: 10px; align-items: center; }
-  .riel-usuario .rol { display: none; }
+  .riel-usuario .riel-rol { display: none; }
   .contenido { padding: 18px 16px 32px; }
   .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 32px 24px; }
   .resumen-banda { grid-template-columns: repeat(2, 1fr); }

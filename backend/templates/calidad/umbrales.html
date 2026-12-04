@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block titulo %}Umbrales · Bfish{% endblock %}
 {% block encabezado %}Umbrales de detección{% endblock %}
 {% block bajada %}<p>Los cambios se aplican de inmediato en el motor de visión y quedan registrados con su usuario y hora.</p>{% endblock %}
@@ -14,7 +15,7 @@
         <div class="mb-4">
           <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
           <input class="form-control {% if campo.errors %}is-invalid{% endif %}" type="number" style="max-width: 220px"
-                 name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" value="{{ campo.value|default_if_none:'' }}"
+                 name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" value="{{ campo.value|default_if_none:''|unlocalize }}"
                  {% for k, v in campo.field.widget.attrs.items %}{{ k }}="{{ v }}" {% endfor %}>
           {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
           {% for error in campo.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}

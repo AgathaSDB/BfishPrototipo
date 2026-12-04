@@ -5,7 +5,7 @@
   const cfg = window.BFISH;
   const $ = (id) => document.getElementById(id);
   const CLASES = ["Hematoma", "Espina", "Anomalia de corte", "Descoloracion"];
-  const ETIQUETAS = ["Hematoma", "Espina / agalla", "Anomalía de corte", "Descoloración"];
+  const ETIQUETAS = ["Hematoma", "Espina", "Corte", "Descoloración"];
 
   let socket = null;
   let pollingTimer = null;
@@ -125,7 +125,7 @@
     if (latencia != null) {
       requestAnimationFrame(() => {
         const tsRender = Date.now();
-        const total = tsRender - ev.ts_captura_ms;
+        const total = Math.round(tsRender - ev.ts_captura_ms);
         const badge = $("estado-latencia");
         badge.textContent = `Latencia ${total} ms`;
         badge.className = "chip " + (total < 1000 ? "chip--ok" : "chip--alerta");
