@@ -56,10 +56,17 @@ def main() -> int:
     import yaml
 
     config = yaml.safe_load(Path(args.data).read_text(encoding="utf-8"))
-    base = Path(config.get("path", Path(args.data).parent))
+    carpeta_yaml = Path(args.data).resolve().parent
+    base = Path(config["path"]) if config.get("path") else carpeta_yaml
     if not base.is_absolute():
-        base = (Path(args.data).parent / base).resolve()
-    imagenes = sorted((base / config[args.split]).glob("*.*"))
+        base = (carpeta_yaml / base).resolve()
+    imagenes = sorted(
+        p
+        for p in (base / config[args.split]).glob("*.*")
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
+    )
+    if not imagenes:
+        raise SystemExit(f"No se encontraron imágenes en {base / config[args.split]}")
     tiempos = []
     modelo.predict(str(imagenes[0]), device=args.dispositivo, verbose=False)  # calentamiento
     with open(salida / "tiempos_inferencia.csv", "w", newline="", encoding="utf-8") as f:
