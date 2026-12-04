@@ -242,7 +242,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
   padding: 44px 56px; background: var(--salmon); color: #2a120a;
 }
-.ingreso-patron { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.ingreso-patron { position: absolute; top: 0; right: -4%; width: 52%; height: 100%; z-index: -1; }
 .ingreso-patron g { stroke: #e9785a; }
 .ingreso-logo { display: flex; align-items: center; gap: 12px; font-family: var(--fuente-cifras); font-size: 1.9rem; line-height: 1; }
 .ingreso-titulo h1 { font-family: var(--fuente-cifras); font-size: clamp(2.6rem, 4.6vw, 4.4rem); line-height: 0.98;
@@ -276,6 +276,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   .contenido { padding: 18px 16px 32px; }
   .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 28px 24px; gap: 28px; }
   .ingreso-datos { grid-template-columns: 1fr 1fr 1fr; gap: 16px; font-size: 0.85rem; }
+  .ingreso-patron { width: 70%; opacity: 0.6; }
   .resumen-banda { grid-template-columns: repeat(2, 1fr); }
 }
 
