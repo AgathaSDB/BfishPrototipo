@@ -252,5 +252,9 @@
     }
   }, 3000);
 
+  // Mantiene viva la sesión mientras la pantalla de monitoreo esté abierta
+  // (el WebSocket no renueva la cookie de sesión de Django).
+  setInterval(() => { fetch(cfg.estadoUrl, { credentials: "same-origin" }).catch(() => {}); }, 4 * 60 * 1000);
+
   conectar();
 })();
