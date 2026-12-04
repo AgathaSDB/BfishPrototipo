@@ -1,0 +1,59 @@
+# Uso del dataset público LaksData en el prototipo Bfish
+
+**Fuente:** Singh, A. P., Fenelon, M. A. A., Wold, J. P. y Leite, A. C. (2026). *LaksData: Comprehensive
+database of salmon fillets images for use in vision-based food automation applications.* Data in Brief, 66.
+https://doi.org/10.1016/j.dib.2026.112771 — Verificar la licencia de los archivos en DataverseNO antes de
+redistribuirlos. El dataset **no** se versiona en este repositorio (`datasets/` está en `.gitignore`).
+
+## Qué se aprovecha
+
+| Contenido de LaksData | Uso en Bfish |
+|---|---|
+| 712 fotos RGB de la cinta en planta (640×480, una pieza por foto) | Clase `filete` (cajas generadas automáticamente por color) |
+| 28 fotos etiquetadas en VIA: `blood`, `melanin` | `blood` → `hematoma`, `melanin` → `descoloracion` |
+| Etiqueta `belly` | Se descarta (no es un defecto) |
+| 4 fotos con manchas sin etiqueta (test de los autores) | Se excluyen, para no enseñar manchas como fondo |
+| 60 fotos de laboratorio NMBU | Solo entrenamiento (otro fondo e iluminación) |
+| Imágenes multiespectrales Sequoia y ROS bags | No se usan (cámara RGB en Bfish) |
+
+No contiene ejemplos de `espina` ni `anomalia_corte`: esas clases deben venir de capturas propias.
+
+## Paso a paso (Windows)
+
+```powershell
+cd $env:USERPROFILE\BfishPrototipo
+.venv\Scripts\activate
+
+# 1. Convertir LaksData al formato YOLO (≈1 min) + video de prueba de la cinta
+python vision\entrenamiento\preparar_laksdata.py --origen "$env:USERPROFILE\Downloads\Dataset_Salmon" `
+       --destino datasets\laksdata_yolo --video
+
+# 2. Revisar las etiquetas dibujadas en datasets\laksdata_yolo\vista_previa
+
+# 3. Instalar YOLOv8 + PyTorch (una vez, ~2 GB)
+pip install -r vision\requirements.txt
+
+# 4. Entrenar (CPU: --dispositivo cpu ; GPU NVIDIA: --dispositivo 0)
+python vision\entrenamiento\entrenar.py --data datasets\laksdata_yolo\data.yaml `
+       --modelo yolov8n.pt --epocas 60 --lote 8 --dispositivo cpu --destino vision\modelos\best.pt
+
+# 5. Métricas sobre validación (referenciales, NO son la evidencia del KPI 1)
+python vision\entrenamiento\evaluar.py --pesos vision\modelos\best.pt `
+       --data datasets\laksdata_yolo\data.yaml --split val --dispositivo cpu --salida evidencias\laksdata
+
+# 6. Probar el prototipo con el modelo entrenado y filetes reales en movimiento
+powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1 -Detector yolo `
+       -Fuente "$env:USERPROFILE\BfishPrototipo\datasets\laksdata_yolo\laks_cinta.mp4"
+```
+
+## Consideraciones para la tesis
+
+* **Pre-entrenamiento, no validación final.** Con 11 manchas de sangre y 16 de melanina el modelo aprende
+  bien a localizar filetes, pero los defectos requieren cientos de ejemplos propios.
+* **Sin fuga de datos.** El KPI 1 (mAP > 88 %, Recall > 85 %) se mide solo con imágenes de Bfish que no
+  se usaron en el entrenamiento. Por eso el script no genera split de prueba.
+* **Cambio de dominio.** LaksData usa una cámara RealSense de 640×480 con iluminación de otra planta; la
+  propuesta usa Basler 12 MP con campana LED. Tras capturar datos propios, reentrenar partiendo de
+  `vision\modelos\best.pt` (`--modelo vision\modelos\best.pt`).
+* El video `laks_cinta.mp4` es una composición: cada filete real recortado se desplaza sobre la cinta
+  vacía estimada, porque las fotos originales son instantáneas sueltas.
