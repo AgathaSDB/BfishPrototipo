@@ -7,6 +7,7 @@
     ... -Fuente 0                                  # webcam del notebook o camara virtual
     ... -Fuente http://192.168.1.20:4747/video     # iPhone transmitiendo por WiFi
     ... -Fuente C:\videos\cinta.mp4                # archivo de video
+  Para el iPhone tambien puede usar scripts\windows\DEMO_IPHONE.cmd (doble clic).
     ... -ProbDefecto 0.1                           # mas defectos en la simulacion
     ... -Detector yolo -Pesos vision\modelos\best.pt   # cuando tengan el modelo entrenado
 #>
@@ -25,6 +26,9 @@ $VPy = Join-Path $Raiz ".venv\Scripts\python.exe"
 if (-not (Test-Path $VPy)) {
     throw "No existe .venv. Ejecute primero scripts\windows\instalar.ps1"
 }
+
+# Librerias del frontend y tipografia (solo descarga lo que falte).
+& $VPy (Join-Path $Raiz "scripts\descargar_estaticos.py") | Out-Null
 
 # Variables de entorno de la demo: se definen en este proceso y las ventanas
 # hijas las heredan (pasarlas dentro de -Command perdia las comillas en Windows).

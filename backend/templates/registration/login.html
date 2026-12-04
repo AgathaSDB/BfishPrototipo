@@ -1,34 +1,46 @@
 {% extends "base.html" %}
-{% block titulo %}Ingreso · Bfish{% endblock %}
-{% block body_class %}pantalla-login{% endblock %}
-{% block contenido %}
-<div class="row justify-content-center mt-5">
-  <div class="col-sm-10 col-md-6 col-lg-4">
-    <div class="card shadow-lg border-secondary-subtle">
-      <div class="card-body p-4">
-        <h1 class="h4 mb-1"><span class="marca-punto"></span> Procesadora Bfish</h1>
-        <p class="text-secondary small mb-4">Sistema Automatizado de Control de Calidad · Línea primaria</p>
-        {% if request.GET.expirada %}
-        <div class="alert alert-warning py-2 small">La sesión expiró por inactividad. Ingrese nuevamente.</div>
-        {% endif %}
-        {% if form.errors %}
-        <div class="alert alert-danger py-2 small">Usuario o contraseña incorrectos, o cuenta deshabilitada.</div>
-        {% endif %}
-        <form method="post" novalidate>
-          {% csrf_token %}
-          <div class="mb-3">
-            <label class="form-label" for="id_username">Usuario</label>
-            <input class="form-control form-control-lg" id="id_username" name="username" autocomplete="username" autofocus required>
-          </div>
-          <div class="mb-4">
-            <label class="form-label" for="id_password">Contraseña</label>
-            <input class="form-control form-control-lg" id="id_password" name="password" type="password" autocomplete="current-password" required>
-          </div>
-          <input type="hidden" name="next" value="{{ next }}">
-          <button class="btn btn-primary btn-lg w-100" type="submit">Ingresar</button>
-        </form>
-      </div>
+{% load static %}
+{% block titulo %}Ingresar · Bfish{% endblock %}
+{% block publico %}
+<div class="ingreso">
+  <section class="ingreso-marca">
+    <a class="marca" href="{% url 'login' %}">
+      <img src="{% static 'img/bfish.svg' %}" alt="" width="38" height="38">
+      <span><span class="marca-nombre">Bfish</span><span class="marca-sub">Procesadora · Maullín</span></span>
+    </a>
+    <div>
+      <h1>Control de calidad de la línea primaria</h1>
+      <p>Inspección automática de filetes con visión computacional, alertas de retiro en tiempo real y trazabilidad de cada turno.</p>
     </div>
-  </div>
+    <p class="texto-3 small mb-0">Acceso restringido al personal autorizado de planta.</p>
+    <svg class="lineas" viewBox="0 0 560 360" fill="none" aria-hidden="true">
+      <path d="M40 180C90 70 260 30 400 90c60 26 110 60 140 90-30 30-80 64-140 90-140 60-310 20-360-90Z" stroke="#F28C6B" stroke-opacity=".35" stroke-width="2"/>
+      <path d="M170 95l55 85-55 85M260 80l62 100-62 100M350 100l50 80-50 80" stroke="#F28C6B" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </section>
+
+  <section class="ingreso-form">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <h2>Ingresar</h2>
+      <p class="texto-2 mb-4">Use su usuario de planta.</p>
+      {% if request.GET.expirada %}
+      <div class="aviso aviso--warning">La sesión se cerró por inactividad. Vuelva a ingresar.</div>
+      {% endif %}
+      {% if form.errors %}
+      <div class="aviso aviso--error">El usuario o la contraseña no son correctos, o la cuenta está deshabilitada.</div>
+      {% endif %}
+      <div class="mb-3">
+        <label class="form-label" for="id_username">Usuario</label>
+        <input class="form-control form-control-lg" id="id_username" name="username" autocomplete="username" autofocus required>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="id_password">Contraseña</label>
+        <input class="form-control form-control-lg" id="id_password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary btn-lg w-100" type="submit">Ingresar</button>
+    </form>
+  </section>
 </div>
 {% endblock %}

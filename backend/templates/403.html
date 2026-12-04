@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Acceso denegado · Bfish{% endblock %}
+{% block encabezado %}Esta función no está disponible para su perfil{% endblock %}
 {% block contenido %}
-<div class="text-center mt-5">
-  <h1 class="display-6">Acceso denegado</h1>
-  <p class="text-secondary">Su perfil no tiene privilegios para esta función. El intento quedó registrado.</p>
-  <a class="btn btn-primary" href="{% url 'dashboard' %}">Volver al monitoreo</a>
-</div>
+<section class="panel" style="max-width: 560px">
+  <div class="panel-cuerpo">
+    <p class="texto-2">El intento quedó registrado. Si necesita acceso, pídalo a un administrador del sistema.</p>
+    <a class="btn btn-primary" href="{% url 'dashboard' %}">Volver al monitoreo</a>
+  </div>
+</section>
+{% endblock %}
+{% block publico %}
+<div class="contenido"><p>Debe <a href="{% url 'login' %}">ingresar</a> para continuar.</p></div>
 {% endblock %}

@@ -23,8 +23,9 @@
       labels: ETIQUETAS,
       datasets: [{
         data: CLASES.map((c) => datosIniciales[c] || 0),
-        backgroundColor: ["#e74c3c", "#f1c40f", "#9b59b6", "#e67e22"],
-        borderRadius: 4,
+        backgroundColor: ["#ef5a5a", "#e8d9c4", "#f0b341", "#b48ad6"],
+        borderRadius: 3,
+        barThickness: 16,
       }],
     },
     options: {
@@ -32,8 +33,9 @@
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0, color: "#ccc" }, grid: { color: "#333" } },
-        y: { ticks: { color: "#eee" }, grid: { display: false } },
+        x: { beginAtZero: true, ticks: { precision: 0, color: "#647a8b", font: { family: "Barlow" } },
+             grid: { color: "#1f303e" }, border: { display: false } },
+        y: { ticks: { color: "#c9d5de", font: { family: "Barlow", size: 13 } }, grid: { display: false }, border: { display: false } },
       },
     },
   }) : null;
@@ -49,7 +51,8 @@
     const proporcion = Math.min(100, (stats.tasa_merma / (umbralMerma * 2)) * 100);
     const barra = $("barra-merma");
     barra.style.width = proporcion + "%";
-    barra.className = "progress-bar " + (stats.tasa_merma > umbralMerma ? "bg-danger" : stats.tasa_merma > umbralMerma * 0.75 ? "bg-warning" : "bg-success");
+    barra.style.background = stats.tasa_merma > umbralMerma ? "var(--alerta)"
+      : stats.tasa_merma > umbralMerma * 0.75 ? "var(--aviso)" : "var(--ok)";
     if (grafico && stats.por_clase) {
       grafico.data.datasets[0].data = CLASES.map((c) => stats.por_clase[c] || 0);
       grafico.update();
@@ -59,11 +62,14 @@
   function actualizarTurno(data) {
     const badge = $("estado-turno");
     if (data.turno && data.turno.activo) {
-      badge.textContent = `Turno #${data.turno.id_turno} · ${data.turno.nombre_turno}`;
-      badge.className = "badge fs-6 text-bg-success";
+      const inicio = new Date(data.turno.fecha_inicio).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+      badge.innerHTML = "";
+      badge.append(`Turno #${data.turno.id_turno}: ${data.turno.nombre_turno} `);
+      const detalle = document.createElement("small");
+      detalle.textContent = `abierto a las ${inicio} por ${data.turno.responsable}`;
+      badge.append(detalle);
     } else {
       badge.textContent = "Sin turno abierto";
-      badge.className = "badge fs-6 text-bg-secondary";
     }
   }
 
@@ -73,14 +79,23 @@
     const lista = $("lista-alertas");
     const li = document.createElement("li");
     const critica = a.tipo_alerta === "Merma Critica" || a.tipo_alerta === "Falla de Camara";
-    li.className = "list-group-item d-flex justify-content-between " + (critica ? "list-group-item-danger" : "");
+    li.className = "alerta-item" + (critica ? " alerta-item--critica" : a.tipo_alerta === "Ajuste de Umbral" ? " alerta-item--auditoria" : "");
+    const sinAlertas = $("sin-alertas");
+    if (sinAlertas) sinAlertas.remove();
     const hora = new Date(a.timestamp_alerta).toLocaleTimeString("es-CL");
-    const valor = a.tipo_alerta === "Defecto Unitario" ? `conf. ${(a.umbral_disparado * 100).toFixed(0)}%`
-      : a.tipo_alerta === "Merma Critica" ? `${a.umbral_disparado}%` : a.umbral_disparado;
-    li.innerHTML = `<span>${a.tipo_alerta}</span><span class="text-secondary small">${valor} · ${hora}</span>`;
+    const nombres = { "Defecto Unitario": "Defecto detectado", "Merma Critica": "Merma crítica",
+      "Ajuste de Umbral": "Umbral ajustado", "Falla de Camara": "Cámara desconectada" };
+    const valor = a.tipo_alerta === "Defecto Unitario" ? `confianza ${(a.umbral_disparado * 100).toFixed(0)} %`
+      : a.tipo_alerta === "Merma Critica" ? `${a.umbral_disparado} %` : a.tipo_alerta === "Ajuste de Umbral" ? `nuevo valor ${a.umbral_disparado}` : "";
+    const texto = document.createElement("span");
+    texto.textContent = valor ? `${nombres[a.tipo_alerta] || a.tipo_alerta}, ${valor}` : (nombres[a.tipo_alerta] || a.tipo_alerta);
+    const cuando = document.createElement("span");
+    cuando.className = "cuando";
+    cuando.textContent = hora;
+    li.append(texto, cuando);
     lista.prepend(li);
     while (lista.children.length > 25) lista.removeChild(lista.lastChild);
-    $("contador-alertas").textContent = `última #${ultimaAlertaId}`;
+    $("contador-alertas").textContent = `${lista.children.length} más recientes`;
   }
 
   function mostrarAlertaRetiro(ev) {
@@ -88,11 +103,10 @@
     const ahora = Date.now();
     const latencia = ev.ts_captura_ms ? ahora - ev.ts_captura_ms : null;
     const pieza = ev.track_id != null ? `Pieza #${ev.track_id}` : "Pieza";
-    $("alerta-detalle").textContent = `${pieza} · ${ev.clase_defecto} · confianza ${(ev.confianza_yolo * 100).toFixed(0)}%`;
+    const clases = { "Hematoma": "hematoma", "Espina": "espina o agalla", "Anomalia de corte": "anomalía de corte", "Descoloracion": "descoloración" };
+    $("alerta-detalle").textContent = `${pieza}: ${clases[ev.clase_defecto] || ev.clase_defecto}, confianza ${(ev.confianza_yolo * 100).toFixed(0)} %`;
     panel.classList.remove("d-none");
-    panel.classList.remove("parpadeo");
-    void panel.offsetWidth; // reinicia la animación
-    panel.classList.add("parpadeo");
+    $("visor").classList.add("en-alerta");
 
     // Ventana de retiro: tránsito cámara→operario menos la latencia del sistema.
     const disponible = Math.max(0, cfg.transitoMs - (latencia || 0));
@@ -104,7 +118,7 @@
       $("alerta-barra").style.width = (disponible ? (resta / disponible) * 100 : 0) + "%";
       if (resta <= 0) {
         clearInterval(alertaTimer);
-        setTimeout(() => panel.classList.add("d-none"), 1500);
+        setTimeout(() => { panel.classList.add("d-none"); $("visor").classList.remove("en-alerta"); }, 1500);
       }
     }, 100);
 
@@ -113,8 +127,8 @@
         const tsRender = Date.now();
         const total = tsRender - ev.ts_captura_ms;
         const badge = $("estado-latencia");
-        badge.textContent = `Latencia: ${total} ms`;
-        badge.className = "badge fs-6 border " + (total < 1000 ? "text-bg-success" : "text-bg-danger");
+        badge.textContent = `Latencia ${total} ms`;
+        badge.className = "chip " + (total < 1000 ? "chip--ok" : "chip--alerta");
         reportarLatencia(ev, tsRender);
       });
     }
@@ -136,9 +150,10 @@
   function actualizarMotor(ev) {
     const cam = $("estado-camara");
     const conectada = ev.camara === "conectada";
-    cam.textContent = `Cámara: ${conectada ? "conectada" : "DESCONECTADA"}${ev.fuente ? " (" + ev.fuente + ")" : ""}`;
-    cam.className = "badge fs-6 " + (conectada ? "text-bg-success" : "text-bg-danger");
-    if (ev.fps != null) $("estado-fps").textContent = `FPS: ${Number(ev.fps).toFixed(1)}`;
+    cam.textContent = conectada ? "Cámara conectada" : "Cámara desconectada";
+    cam.title = ev.fuente || "";
+    cam.className = "chip " + (conectada ? "chip--ok" : "chip--alerta");
+    if (ev.fps != null) $("estado-fps").textContent = `${Number(ev.fps).toFixed(1)} FPS`;
   }
 
   function procesarEvento(ev) {
@@ -162,7 +177,7 @@
         break;
       case "merma_critica":
         agregarAlerta(ev);
-        $("merma-detalle").textContent = `la tasa del turno alcanzó ${ev.umbral_disparado}% (umbral ${umbralMerma}%).`;
+        $("merma-detalle").textContent = `la tasa del turno llegó a ${ev.umbral_disparado} % (umbral ${umbralMerma} %).`;
         $("panel-merma").classList.remove("d-none");
         if (cfg.esSupervisor) setTimeout(() => window.location.reload(), 4000);
         break;
@@ -191,17 +206,17 @@
   function estadoCanal(texto, clase) {
     const badge = $("estado-canal");
     badge.textContent = texto;
-    badge.className = "badge fs-6 " + clase;
+    badge.className = "chip " + clase;
   }
 
   function iniciarPolling() {
     if (pollingTimer) return;
-    estadoCanal("Respaldo HTTP (polling 1 s)", "text-bg-warning");
+    estadoCanal("Respaldo por consulta cada 1 s", "chip--aviso");
     pollingTimer = setInterval(() => {
       fetch(`${cfg.estadoUrl}?desde_alerta=${ultimaAlertaId}`, { credentials: "same-origin" })
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then(procesarEvento)
-        .catch(() => estadoCanal("Sin conexión con el servidor", "text-bg-danger"));
+        .catch(() => estadoCanal("Sin conexión con el servidor", "chip--alerta"));
     }, cfg.pollingMs);
   }
 
@@ -215,7 +230,7 @@
     socket = new WebSocket(`${protocolo}://${window.location.host}${cfg.wsPath}`);
     socket.onopen = () => {
       detenerPolling();
-      estadoCanal("Tiempo real (WebSocket)", "text-bg-success");
+      estadoCanal("Tiempo real", "chip--ok");
     };
     socket.onmessage = (msg) => {
       try { procesarEvento(JSON.parse(msg.data)); } catch (e) { console.error(e); }

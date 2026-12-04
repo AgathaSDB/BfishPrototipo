@@ -11,12 +11,11 @@ contiene fotos cenitales de filetes de salmón en la cinta de la planta Lerøy
 3. Divide train/val (80/20) respetando el split de los autores para las fotos
    con manchas. No genera split de prueba: el KPI 1 debe medirse solo con
    imágenes propias de Bfish (evita data leakage y sesgo de dominio).
-4. Crea vistas previas para revisar las etiquetas y, opcionalmente, un video
-   MP4 donde los filetes reales recorren la cinta (prueba de tracking).
+4. Crea vistas previas para revisar las etiquetas.
 
 Uso (Windows, desde la raíz del repositorio):
     .venv\\Scripts\\python vision\\entrenamiento\\preparar_laksdata.py ^
-        --origen "%USERPROFILE%\\Downloads\\Dataset_Salmon" --destino datasets\\laksdata_yolo --video
+        --origen "%USERPROFILE%\\Downloads\\Dataset_Salmon" --destino datasets\\laksdata_yolo
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ import random
 import re
 import shutil
 import sys
-import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -118,78 +116,6 @@ def a_yolo(clase: int, x1, y1, x2, y2, ancho: int, alto: int) -> str:
     return f"{clase} {cx:.6f} {cy:.6f} {(x2 - x1) / ancho:.6f} {(y2 - y1) / alto:.6f}"
 
 
-# --------------------------------------------------------------------- video de cinta
-def mascara_amplia(imagen: np.ndarray) -> np.ndarray:
-    """Envolvente convexa del filete más zonas tenues de color salmón (vientre)."""
-    _, mascara = caja_filete(imagen, laboratorio=False, con_mascara=True)
-    amplia = np.zeros(imagen.shape[:2], np.uint8)
-    if mascara is not None:
-        contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(amplia, [cv2.convexHull(max(contornos, key=cv2.contourArea))], -1, 255, -1)
-    h, s, _ = cv2.split(cv2.cvtColor(imagen, cv2.COLOR_BGR2HSV))
-    tenue = (((h <= 24) | (h >= 165)) & (s >= 45)).astype(np.uint8) * 255
-    tenue[:, : imagen.shape[1] // 8] = 0  # columna metálica anaranjada del borde
-    tenue &= cv2.dilate(amplia, np.ones((81, 81), np.uint8))  # solo alrededor del filete
-    return cv2.dilate(cv2.bitwise_or(amplia, tenue), np.ones((31, 31), np.uint8)) > 0
-
-
-def cinta_vacia(fotos: list[Path], maximo: int = 50) -> np.ndarray:
-    """Estima la cinta sin filete: mediana por píxel excluyendo el filete.
-
-    Las zonas que el filete cubre en casi todas las fotos se rellenan con
-    inpainting. Usa pocas fotos y un canal a la vez para limitar la memoria.
-    """
-    paso = max(1, len(fotos) // maximo)
-    imagenes = [cv2.imread(str(f)) for f in fotos[::paso]]
-    mascaras = np.stack([mascara_amplia(img) for img in imagenes])
-    fondo = np.zeros_like(imagenes[0])
-    for canal in range(3):
-        pila = np.stack([img[..., canal] for img in imagenes]).astype(np.float32)
-        pila[mascaras] = np.nan
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # píxeles siempre cubiertos
-            fondo[..., canal] = np.nan_to_num(np.nanmedian(pila, axis=0)).astype(np.uint8)
-    huecos = ((~mascaras).sum(axis=0) < 3).astype(np.uint8) * 255
-    return cv2.inpaint(fondo, huecos, 15, cv2.INPAINT_TELEA) if huecos.any() else fondo
-
-
-def video_cinta(fotos: list[Path], destino: Path, fps: float = 12.0, cuadros_por_filete: int = 30) -> int:
-    """Crea un video donde cada filete real recorre la cinta de izquierda a derecha.
-
-    Las fotos de LaksData son instantáneas sueltas (un filete por foto), por lo
-    que no forman un video continuo. Se estima la cinta vacía con la mediana de
-    las fotos y se desplaza sobre ella cada filete recortado con su máscara.
-    Sirve para probar el tracking, el conteo y las alertas del prototipo.
-    """
-    fondo = cinta_vacia(fotos)
-    alto, ancho = fondo.shape[:2]
-    escritor = cv2.VideoWriter(str(destino), cv2.VideoWriter_fourcc(*"mp4v"), fps, (ancho, alto))
-    piezas = 0
-    for f in fotos:
-        img = cv2.imread(str(f))
-        caja, mascara = caja_filete(img, laboratorio=False, con_mascara=True)
-        if caja is None:
-            continue
-        contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        mascara = np.zeros_like(mascara)
-        cv2.drawContours(mascara, [cv2.convexHull(max(contornos, key=cv2.contourArea))], -1, 255, -1)
-        x1, y1, x2, y2 = caja
-        recorte, m = img[y1:y2, x1:x2], mascara[y1:y2, x1:x2]
-        w = x2 - x1
-        for k in range(cuadros_por_filete):
-            x = int(-w + (ancho + w) * k / (cuadros_por_filete - 1))
-            cuadro = fondo.copy()
-            a0, a1 = max(0, x), min(ancho, x + w)
-            if a1 > a0:
-                zona = cuadro[y1:y2, a0:a1]
-                sub_m = m[:, a0 - x : a1 - x] > 0
-                zona[sub_m] = recorte[:, a0 - x : a1 - x][sub_m]
-            escritor.write(cuadro)
-        piezas += 1
-    escritor.release()
-    return piezas
-
-
 # --------------------------------------------------------------------- principal
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="LaksData -> YOLO (Bfish)")
@@ -197,9 +123,6 @@ def main(argv=None) -> int:
     p.add_argument("--destino", default="datasets/laksdata_yolo")
     p.add_argument("--fraccion-val", type=float, default=0.2)
     p.add_argument("--sin-laboratorio", action="store_true", help="Excluir las 60 fotos del laboratorio NMBU")
-    p.add_argument("--video", action="store_true", help="Generar laks_cinta.mp4 con las fotos de planta")
-    p.add_argument("--fps-video", type=float, default=12.0)
-    p.add_argument("--filetes-video", type=int, default=60, help="Filetes incluidos en el video")
     p.add_argument("--vistas-previas", type=int, default=40)
     p.add_argument("--semilla", type=int, default=42)
     args = p.parse_args(argv)
@@ -313,13 +236,6 @@ def main(argv=None) -> int:
             )
             cv2.putText(img, NOMBRES[c], (int(cx - w / 2), int(cy - h / 2) - 4), 0, 0.5, color, 1)
         cv2.imwrite(str(previas / ruta.name), img)
-
-    # ---------- video de la cinta para el prototipo
-    if args.video:
-        ruta_video = destino / "laks_cinta.mp4"
-        fotos_video = sorted(dir_planta.glob("*.jpg"), key=numero)[: args.filetes_video]
-        piezas = video_cinta(fotos_video, ruta_video, fps=args.fps_video)
-        print(f"Video de prueba con {piezas} filetes reales: {ruta_video}")
 
     # ---------- resumen
     print(f"\nDataset YOLO creado en {destino.resolve()}")

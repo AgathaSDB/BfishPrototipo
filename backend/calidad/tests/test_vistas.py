@@ -33,7 +33,7 @@ def test_login_con_cuenta_deshabilitada_falla(client, operario):
 def test_operario_ve_el_dashboard(client, operario, turno):
     r = ingresar(client, operario).get(reverse("dashboard"))
     assert r.status_code == 200
-    assert b"RETIRAR PIEZA" in r.content
+    assert "Retirar pieza" in r.content.decode()
     assert b"Cerrar turno" not in r.content  # sin controles de supervisor
 
 

@@ -1,137 +1,123 @@
 {% extends "base.html" %}
 {% load static %}
-{% block titulo %}Monitoreo en vivo · Bfish{% endblock %}
+{% block titulo %}Monitoreo · Bfish{% endblock %}
+{% block encabezado %}Monitoreo de la línea{% endblock %}
+
 {% block contenido %}
-<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-  <span class="badge fs-6 {% if turno %}text-bg-success{% else %}text-bg-secondary{% endif %}" id="estado-turno">
-    {% if turno %}Turno #{{ turno.id_turno }} · {{ turno.nombre_turno }}{% else %}Sin turno abierto{% endif %}
-  </span>
-  <span class="badge fs-6 text-bg-secondary" id="estado-camara">Cámara: —</span>
-  <span class="badge fs-6 text-bg-secondary" id="estado-canal">Conectando…</span>
-  <span class="badge fs-6 text-bg-dark border" id="estado-latencia" title="Latencia extremo a extremo (KPI 2, meta &lt; 1 s)">Latencia: —</span>
-  <span class="badge fs-6 text-bg-dark border" id="estado-fps">FPS: —</span>
+<div class="franja-linea" aria-live="polite">
+  <div class="turno" id="estado-turno">
+    {% if turno %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}
+      <small>abierto a las {{ turno.fecha_inicio|date:"H:i" }} por {{ turno.id_usuario.username }}</small>
+    {% else %}Sin turno abierto{% endif %}
+  </div>
+  <span class="chip" id="estado-camara">Cámara sin datos</span>
+  <span class="chip" id="estado-canal">Conectando</span>
+  <span class="chip" id="estado-latencia" title="Tiempo entre la captura y la alerta en pantalla (meta: menos de 1 s)">Latencia —</span>
+  <span class="chip" id="estado-fps">— FPS</span>
 </div>
 
-<div class="row g-3">
-  <!-- Streaming y alerta de retiro -->
-  <div class="col-xl-8">
-    <div class="card bg-black border-secondary-subtle">
-      <div class="card-body p-2 position-relative">
-        <img id="stream" src="{{ STREAM_URL }}" alt="Streaming en vivo de la cinta transportadora"
-             class="w-100 rounded stream-video" onerror="this.classList.add('sin-senal')">
-        <div class="stream-sin-senal">Sin señal de video del motor de visión</div>
+<div class="monitor">
+  <section>
+    <div class="visor" id="visor">
+      <img id="stream" src="{{ STREAM_URL }}" alt="Video en vivo de la cinta transportadora" onerror="this.classList.add('sin-senal')">
+      <div class="sin-senal-texto">
+        <strong>Sin video del motor de visión</strong>
+        <span class="small">Verifique que la cámara esté conectada y que el motor de visión esté en ejecución.</span>
+      </div>
+      <div class="alerta-retiro d-none" id="panel-alerta" role="alert" aria-live="assertive">
+        <div class="titulo">Retirar pieza</div>
+        <div class="tiempo"><span class="cifra" id="alerta-tiempo">—</span><small>para el retiro</small></div>
+        <div class="detalle" id="alerta-detalle">—</div>
+        <div class="progreso"><span id="alerta-barra"></span></div>
       </div>
     </div>
-
-    <div id="panel-alerta" class="panel-alerta mt-3 d-none" role="alert" aria-live="assertive">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <div>
-          <div class="panel-alerta-titulo">⚠ RETIRAR PIEZA</div>
-          <div class="panel-alerta-detalle" id="alerta-detalle">—</div>
-        </div>
-        <div class="text-end">
-          <div class="small text-uppercase">Tiempo para retiro</div>
-          <div class="panel-alerta-tiempo" id="alerta-tiempo">—</div>
-        </div>
-      </div>
-      <div class="progress mt-2" style="height: 10px">
-        <div class="progress-bar bg-light" id="alerta-barra" style="width: 100%"></div>
-      </div>
+    <div class="merma-critica d-none" id="panel-merma" role="alert">
+      <strong>Merma crítica:</strong> <span id="merma-detalle"></span>
+      {% if user.es_supervisor %}<div class="small texto-2 mt-1">Revise la fileteadora y registre la medida correctiva en «Desviaciones pendientes».</div>{% endif %}
     </div>
+  </section>
 
-    <div id="panel-merma" class="alert alert-danger mt-3 fs-5 d-none" role="alert">
-      <strong>MERMA CRÍTICA:</strong> <span id="merma-detalle"></span>
-      {% if user.es_supervisor %}<div class="small mt-1">Revise las estadísticas, intervenga la fileteadora y registre la medida correctiva más abajo.</div>{% endif %}
+  <section class="panel inspeccion" aria-label="Inspección del turno">
+    <div class="panel-cabeza"><h2>Inspección del turno</h2></div>
+    <div class="cifras">
+      <div><div class="valor" id="kpi-total">{{ stats.total|default:0 }}</div><div class="etiqueta">Inspeccionados</div></div>
+      <div><div class="valor valor--defecto" id="kpi-defectuosos">{{ stats.defectuosos|default:0 }}</div><div class="etiqueta">Defectuosos</div></div>
+      <div><div class="valor" id="kpi-merma">{{ stats.tasa_merma|default:0 }}%</div><div class="etiqueta">Merma</div></div>
     </div>
-  </div>
+    <div class="medidor">
+      <div class="medidor-cabeza">
+        <span>Merma frente al umbral de <strong id="umbral-merma">{{ config.umbral_merma }}</strong> %</span>
+        <span>Confianza mínima <strong id="umbral-confianza">{{ config.umbral_confianza }}</strong></span>
+      </div>
+      <div class="medidor-pista" aria-hidden="true">
+        <div class="medidor-relleno" id="barra-merma"></div>
+        <div class="medidor-umbral" title="Umbral de merma"></div>
+      </div>
+      <div class="medidor-escala"><span>0 %</span><span>umbral</span><span>el doble</span></div>
+    </div>
+    <div class="medidor">
+      <div class="medidor-cabeza"><span>Defectos por categoría</span></div>
+      <canvas id="grafico-clases" height="150" aria-label="Defectos por categoría"></canvas>
+    </div>
+  </section>
+</div>
 
-  <!-- Indicadores del turno -->
-  <div class="col-xl-4">
-    <div class="row g-3">
-      <div class="col-4"><div class="kpi"><div class="kpi-valor" id="kpi-total">{{ stats.total|default:0 }}</div><div class="kpi-etiqueta">Inspeccionados</div></div></div>
-      <div class="col-4"><div class="kpi"><div class="kpi-valor text-danger" id="kpi-defectuosos">{{ stats.defectuosos|default:0 }}</div><div class="kpi-etiqueta">Defectuosos</div></div></div>
-      <div class="col-4"><div class="kpi"><div class="kpi-valor" id="kpi-merma">{{ stats.tasa_merma|default:0 }}%</div><div class="kpi-etiqueta">Merma turno</div></div></div>
-      <div class="col-12">
-        <div class="card border-secondary-subtle">
-          <div class="card-body py-2">
-            <div class="d-flex justify-content-between small">
-              <span>Tasa de merma vs umbral</span>
-              <span>umbral <strong id="umbral-merma">{{ config.umbral_merma }}</strong>% · confianza ≥ <strong id="umbral-confianza">{{ config.umbral_confianza }}</strong></span>
-            </div>
-            <div class="progress mt-1" style="height: 14px">
-              <div class="progress-bar" id="barra-merma" style="width: 0%"></div>
-            </div>
+<div class="inferior">
+  <section class="panel">
+    <div class="panel-cabeza"><h2>Alertas recientes</h2><span class="small texto-3" id="contador-alertas"></span></div>
+    <ul class="lista-alertas" id="lista-alertas"></ul>
+    <p class="vacio mb-0" id="sin-alertas">Aún no hay alertas en este turno.</p>
+  </section>
+
+  {% if user.es_supervisor %}
+  <section class="panel">
+    <div class="panel-cabeza"><h2>Turno</h2></div>
+    <div class="panel-cuerpo">
+      {% if turno %}
+        <p class="texto-2">Cada filete inspeccionado queda asociado a este turno. Al cerrarlo se consolidan las métricas para los reportes.</p>
+        <form method="post" action="{% url 'cerrar_turno' turno.id_turno %}" class="d-flex flex-wrap gap-2"
+              onsubmit="return confirm('¿Cerrar el turno y consolidar las métricas?');">
+          {% csrf_token %}
+          <button class="btn btn-peligro" type="submit">Cerrar turno</button>
+          <a class="btn btn-secundario" href="{% url 'detalle_turno_csv' turno.id_turno %}">Descargar trazabilidad (CSV)</a>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'abrir_turno' %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="id_nombre_turno">Nombre del turno</label>
+            <input class="form-control" id="id_nombre_turno" name="nombre_turno" maxlength="60" required placeholder="Turno mañana">
           </div>
-        </div>
-      </div>
-      <div class="col-12">
-        <div class="card border-secondary-subtle">
-          <div class="card-header py-2">Defectos por categoría</div>
-          <div class="card-body"><canvas id="grafico-clases" height="180" aria-label="Defectos por categoría"></canvas></div>
-        </div>
-      </div>
-      <div class="col-12">
-        <div class="card border-secondary-subtle">
-          <div class="card-header py-2 d-flex justify-content-between"><span>Alertas recientes</span><span class="small text-secondary" id="contador-alertas"></span></div>
-          <ul class="list-group list-group-flush lista-alertas" id="lista-alertas"></ul>
-        </div>
-      </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="id_calibracion" name="calibracion_verificada" required>
+            <label class="form-check-label" for="id_calibracion">{{ form_apertura.calibracion_verificada.label }}</label>
+          </div>
+          <button class="btn btn-primary" type="submit">Abrir turno</button>
+        </form>
+      {% endif %}
     </div>
-  </div>
-</div>
+  </section>
 
-{% if user.es_supervisor %}
-<div class="row g-3 mt-1">
-  <div class="col-lg-6">
-    <div class="card border-secondary-subtle">
-      <div class="card-header">Gestión del turno</div>
-      <div class="card-body">
-        {% if turno %}
-          <p class="mb-2">Abierto por <strong>{{ turno.id_usuario.username }}</strong> el {{ turno.fecha_inicio|date:"d-m-Y H:i" }}.</p>
-          <form method="post" action="{% url 'cerrar_turno' turno.id_turno %}" onsubmit="return confirm('¿Cerrar el turno y consolidar las métricas?');">
-            {% csrf_token %}
-            <button class="btn btn-warning" type="submit">Cerrar turno</button>
-            <a class="btn btn-outline-light" href="{% url 'detalle_turno_csv' turno.id_turno %}">Descargar trazabilidad (CSV)</a>
-          </form>
-        {% else %}
-          <form method="post" action="{% url 'abrir_turno' %}">
-            {% csrf_token %}
-            <div class="mb-2">
-              <label class="form-label" for="id_nombre_turno">Nombre del turno</label>
-              <input class="form-control" id="id_nombre_turno" name="nombre_turno" maxlength="60" required placeholder="Ej.: Turno Mañana">
-            </div>
-            <div class="form-check mb-3">
-              <input class="form-check-input" type="checkbox" id="id_calibracion" name="calibracion_verificada" required>
-              <label class="form-check-label" for="id_calibracion">{{ form_apertura.calibracion_verificada.label }}</label>
-            </div>
-            <button class="btn btn-success" type="submit">Abrir turno y habilitar línea</button>
-          </form>
-        {% endif %}
-      </div>
+  <section class="panel">
+    <div class="panel-cabeza"><h2>Desviaciones pendientes</h2></div>
+    <div class="panel-cuerpo">
+      {% for alerta in mermas_pendientes %}
+        <form method="post" action="{% url 'registrar_medida' alerta.id_alerta %}" class="mb-3">
+          {% csrf_token %}
+          <p class="mb-2">Merma de <strong>{{ alerta.umbral_disparado }} %</strong> a las {{ alerta.timestamp_alerta|date:"H:i:s" }}</p>
+          <select class="form-select mb-2" name="decision" required aria-label="Resultado de la intervención">
+            {% for valor, etiqueta in form_medida.fields.decision.choices %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+          </select>
+          <textarea class="form-control mb-2" name="descripcion" rows="2" maxlength="1000" required placeholder="Qué se hizo en la línea" aria-label="Medida correctiva aplicada"></textarea>
+          <button class="btn btn-primary btn-sm" type="submit">Registrar medida</button>
+        </form>
+      {% empty %}
+        <p class="texto-3 mb-0">No hay desviaciones críticas por atender.</p>
+      {% endfor %}
     </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card border-secondary-subtle">
-      <div class="card-header">Desviaciones críticas pendientes</div>
-      <div class="card-body">
-        {% for alerta in mermas_pendientes %}
-          <form method="post" action="{% url 'registrar_medida' alerta.id_alerta %}" class="border rounded p-2 mb-2">
-            {% csrf_token %}
-            <div class="small mb-2">Alerta #{{ alerta.id_alerta }} · merma {{ alerta.umbral_disparado }}% · {{ alerta.timestamp_alerta|date:"H:i:s" }}</div>
-            <select class="form-select form-select-sm mb-2" name="decision" required>
-              {% for valor, etiqueta in form_medida.fields.decision.choices %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
-            </select>
-            <textarea class="form-control form-control-sm mb-2" name="descripcion" rows="2" maxlength="1000" required placeholder="Medida correctiva aplicada"></textarea>
-            <button class="btn btn-sm btn-primary" type="submit">Registrar medida</button>
-          </form>
-        {% empty %}
-          <p class="text-secondary mb-0" id="sin-pendientes">No hay alertas de merma crítica pendientes.</p>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
+  </section>
+  {% endif %}
 </div>
-{% endif %}
 
 {{ stats.por_clase|json_script:"datos-clases" }}
 {% endblock %}

@@ -1,50 +1,44 @@
 {% extends "base.html" %}
 {% block titulo %}Umbrales · Bfish{% endblock %}
+{% block encabezado %}Umbrales de detección{% endblock %}
+{% block bajada %}<p>Los cambios se aplican de inmediato en el motor de visión y quedan registrados con su usuario y hora.</p>{% endblock %}
+
 {% block contenido %}
 <div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card border-secondary-subtle">
-      <div class="card-header">Ajuste de umbrales de detección y merma</div>
-      <div class="card-body">
-        <p class="small text-secondary">
-          Cada modificación queda registrada con su usuario y marca temporal (ISO/IEC 27001, A.8.15).
-          El motor de visión aplica el nuevo umbral de confianza en el siguiente acuse de recepción.
-        </p>
-        <form method="post" novalidate>
-          {% csrf_token %}
-          {% for campo in form %}
-          <div class="mb-3">
-            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-            <input class="form-control {% if campo.errors %}is-invalid{% endif %}" type="number"
-                   name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" value="{{ campo.value|default_if_none:'' }}"
-                   {% for k, v in campo.field.widget.attrs.items %}{{ k }}="{{ v }}" {% endfor %}>
-            {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
-            {% for error in campo.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
-          </div>
-          {% endfor %}
-          <button class="btn btn-primary" type="submit">Guardar umbrales</button>
-        </form>
-      </div>
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="card border-secondary-subtle">
-      <div class="card-header">Historial de ajustes (turnos activos)</div>
-      <ul class="list-group list-group-flush">
-        {% for a in historial %}
-        <li class="list-group-item d-flex justify-content-between">
-          <span>Nuevo valor: <strong>{{ a.umbral_disparado }}</strong></span>
-          <span class="small text-secondary">{{ a.id_usuario.username|default:"—" }} · {{ a.timestamp_alerta|date:"d-m-Y H:i:s" }}</span>
-        </li>
-        {% empty %}
-        <li class="list-group-item text-secondary">Sin ajustes registrados.</li>
+  <div class="col-xl-6">
+    <section class="panel">
+      <div class="panel-cabeza"><h2>Valores vigentes</h2></div>
+      <form method="post" novalidate class="panel-cuerpo">
+        {% csrf_token %}
+        {% for campo in form %}
+        <div class="mb-4">
+          <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+          <input class="form-control {% if campo.errors %}is-invalid{% endif %}" type="number" style="max-width: 220px"
+                 name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" value="{{ campo.value|default_if_none:'' }}"
+                 {% for k, v in campo.field.widget.attrs.items %}{{ k }}="{{ v }}" {% endfor %}>
+          {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+          {% for error in campo.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+        </div>
         {% endfor %}
-      </ul>
-      <div class="card-footer small text-secondary">
-        Vigente: {{ config }} · actualizado {{ config.actualizado_en|date:"d-m-Y H:i" }}
-        {% if config.actualizado_por %}por {{ config.actualizado_por.username }}{% endif %}
-      </div>
-    </div>
+        <button class="btn btn-primary" type="submit">Guardar umbrales</button>
+        <p class="small texto-3 mt-3 mb-0">Última modificación: {{ config.actualizado_en|date:"d-m-Y H:i" }}{% if config.actualizado_por %}, por {{ config.actualizado_por.username }}{% endif %}.</p>
+      </form>
+    </section>
+  </div>
+  <div class="col-xl-6">
+    <section class="panel">
+      <div class="panel-cabeza"><h2>Historial de ajustes</h2></div>
+      <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Usuario</th><th class="num">Nuevo valor</th></tr></thead>
+        <tbody>
+          {% for a in historial %}
+          <tr><td>{{ a.timestamp_alerta|date:"d-m-Y H:i:s" }}</td><td>{{ a.id_usuario.username|default:"—" }}</td><td class="num">{{ a.umbral_disparado }}</td></tr>
+          {% empty %}
+          <tr><td colspan="3" class="texto-3">Sin ajustes registrados durante turnos abiertos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
   </div>
 </div>
 {% endblock %}

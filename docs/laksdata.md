@@ -24,11 +24,14 @@ No contiene ejemplos de `espina` ni `anomalia_corte`: esas clases deben venir de
 cd $env:USERPROFILE\BfishPrototipo
 .venv\Scripts\activate
 
-# 1. Convertir LaksData al formato YOLO (≈1 min) + video de prueba de la cinta
+# 1. Convertir LaksData al formato YOLO (≈1 min)
 python vision\entrenamiento\preparar_laksdata.py --origen "$env:USERPROFILE\Downloads\Dataset_Salmon" `
-       --destino datasets\laksdata_yolo --video
+       --destino datasets\laksdata_yolo
 
-# 2. Revisar las etiquetas dibujadas en datasets\laksdata_yolo\vista_previa
+# 2. Agregar 150 imágenes de entrenamiento con hematomas sintéticos
+python vision\entrenamiento\aumentar_hematomas.py --dataset datasets\laksdata_yolo --cantidad 150
+
+#    Revisar etiquetas en datasets\laksdata_yolo\vista_previa y vista_previa_hematomas
 
 # 3. Instalar YOLOv8 + PyTorch (una vez, ~2 GB)
 pip install -r vision\requirements.txt
@@ -41,9 +44,8 @@ python vision\entrenamiento\entrenar.py --data datasets\laksdata_yolo\data.yaml 
 python vision\entrenamiento\evaluar.py --pesos vision\modelos\best.pt `
        --data datasets\laksdata_yolo\data.yaml --split val --dispositivo cpu --salida evidencias\laksdata
 
-# 6. Probar el prototipo con el modelo entrenado y filetes reales en movimiento
-powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1 -Detector yolo `
-       -Fuente "$env:USERPROFILE\BfishPrototipo\datasets\laksdata_yolo\laks_cinta.mp4"
+# 6. Probar el prototipo con el modelo y la cámara del iPhone (doble clic)
+scripts\windows\DEMO_IPHONE.cmd
 ```
 
 ## Consideraciones para la tesis
@@ -55,5 +57,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1 -Detec
 * **Cambio de dominio.** LaksData usa una cámara RealSense de 640×480 con iluminación de otra planta; la
   propuesta usa Basler 12 MP con campana LED. Tras capturar datos propios, reentrenar partiendo de
   `vision\modelos\best.pt` (`--modelo vision\modelos\best.pt`).
-* El video `laks_cinta.mp4` es una composición: cada filete real recortado se desplaza sobre la cinta
-  vacía estimada, porque las fotos originales son instantáneas sueltas.
+* **Hematomas sintéticos.** `aumentar_hematomas.py` pinta de 1 a 3 manchas por filete (tono púrpura a
+  rojo oscuro, borde difuso, 20–90 px) sobre copias de fotos de entrenamiento, imitando las 11 manchas
+  reales del dataset. Solo se agregan a `train`; la validación es 100 % real. Declararlo en la tesis como
+  aumento de datos sintético y medir el desempeño final únicamente con hematomas reales.

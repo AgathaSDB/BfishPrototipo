@@ -1,44 +1,41 @@
 {% extends "base.html" %}
-{% block titulo %}{% if instancia %}Editar{% else %}Nuevo{% endif %} usuario · Bfish{% endblock %}
+{% block titulo %}{% if instancia %}Editar usuario{% else %}Crear usuario{% endif %} · Bfish{% endblock %}
+{% block encabezado %}{% if instancia %}Editar a {{ instancia.username }}{% else %}Crear usuario{% endif %}{% endblock %}
+
 {% block contenido %}
-<div class="row justify-content-center">
-  <div class="col-lg-6">
-    <div class="card border-secondary-subtle">
-      <div class="card-header">{% if instancia %}Editar «{{ instancia.username }}»{% else %}Nuevo usuario{% endif %}</div>
-      <div class="card-body">
-        <form method="post" novalidate>
-          {% csrf_token %}
-          {% for campo in form %}
-          <div class="mb-3">
-            {% if campo.field.widget.input_type == "checkbox" %}
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" {% if campo.value %}checked{% endif %}>
-                <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-              </div>
-            {% elif campo.name == "rol" %}
-              <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-              <select class="form-select" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}">
-                {% for valor, etiqueta in campo.field.choices %}
-                <option value="{{ valor }}" {% if campo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
-                {% endfor %}
-              </select>
-            {% else %}
-              <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-              <input class="form-control {% if campo.errors %}is-invalid{% endif %}"
-                     type="{% if 'password' in campo.name %}password{% else %}text{% endif %}"
-                     name="{{ campo.html_name }}" id="{{ campo.id_for_label }}"
-                     {% if 'password' not in campo.name %}value="{{ campo.value|default_if_none:'' }}"{% endif %}
-                     autocomplete="{% if 'password' in campo.name %}new-password{% else %}off{% endif %}">
-            {% endif %}
-            {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
-            {% for error in campo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-          </div>
+<section class="panel" style="max-width: 560px">
+  <form method="post" novalidate class="panel-cuerpo">
+    {% csrf_token %}
+    {% for campo in form %}
+    <div class="mb-3">
+      {% if campo.field.widget.input_type == "checkbox" %}
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" {% if campo.value %}checked{% endif %}>
+          <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        </div>
+      {% elif campo.name == "rol" %}
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        <select class="form-select" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}">
+          {% for valor, etiqueta in campo.field.choices %}
+          <option value="{{ valor }}" {% if campo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
           {% endfor %}
-          <button class="btn btn-primary" type="submit">Guardar</button>
-          <a class="btn btn-outline-secondary" href="{% url 'usuarios' %}">Cancelar</a>
-        </form>
-      </div>
+        </select>
+      {% else %}
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        <input class="form-control {% if campo.errors %}is-invalid{% endif %}"
+               type="{% if 'password' in campo.name %}password{% else %}text{% endif %}"
+               name="{{ campo.html_name }}" id="{{ campo.id_for_label }}"
+               {% if 'password' not in campo.name %}value="{{ campo.value|default_if_none:'' }}"{% endif %}
+               autocomplete="{% if 'password' in campo.name %}new-password{% else %}off{% endif %}">
+      {% endif %}
+      {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+      {% for error in campo.errors %}<div class="small mt-1" style="color: var(--alerta)">{{ error }}</div>{% endfor %}
     </div>
-  </div>
-</div>
+    {% endfor %}
+    <div class="d-flex gap-2 mt-4">
+      <button class="btn btn-primary" type="submit">{% if instancia %}Guardar cambios{% else %}Crear usuario{% endif %}</button>
+      <a class="btn btn-secundario" href="{% url 'usuarios' %}">Cancelar</a>
+    </div>
+  </form>
+</section>
 {% endblock %}
