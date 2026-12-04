@@ -235,15 +235,31 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .rol--SUPERVISOR { color: var(--texto); }
 
 /* ---------------------------------------------------------------- ingreso */
-.ingreso { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
-.ingreso-marca { position: relative; overflow: hidden; padding: 48px; display: flex; flex-direction: column; justify-content: space-between;
-  background: #0b141b; border-right: 1px solid var(--linea-suave); }
-.ingreso-marca .lineas { position: absolute; right: -80px; bottom: -60px; width: 560px; opacity: 0.5; pointer-events: none; }
-.ingreso-marca h1 { font-family: var(--fuente-cifras); font-size: 3.4rem; line-height: 1.02; max-width: 12ch; margin: 0 0 16px; }
-.ingreso-marca p { color: var(--texto-2); max-width: 44ch; font-size: 1.05rem; }
-.ingreso-form { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
-.ingreso-form form { width: 100%; max-width: 380px; }
-.ingreso-form h2 { font-size: 1.5rem; margin-bottom: 6px; }
+.ingreso { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(380px, 1fr); }
+
+.ingreso-marca {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+  padding: 44px 56px; background: var(--salmon); color: #2a120a;
+}
+.ingreso-patron { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.ingreso-patron g { stroke: #e9785a; }
+.ingreso-logo { display: flex; align-items: center; gap: 12px; font-family: var(--fuente-cifras); font-size: 1.9rem; line-height: 1; }
+.ingreso-titulo h1 { font-family: var(--fuente-cifras); font-size: clamp(2.6rem, 4.6vw, 4.4rem); line-height: 0.98;
+  letter-spacing: -0.01em; margin: 0 0 22px; }
+.ingreso-titulo p { font-size: 1.12rem; line-height: 1.55; max-width: 40ch; margin: 0; color: rgba(42, 18, 10, 0.82); }
+.ingreso-datos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, auto);
+  justify-content: start; gap: 28px; font-size: 0.95rem; color: rgba(42, 18, 10, 0.8); }
+.ingreso-datos li { border-top: 2px solid rgba(42, 18, 10, 0.35); padding-top: 10px; max-width: 16ch; }
+.ingreso-datos strong { display: block; font-family: var(--fuente-cifras); font-size: 1.7rem; line-height: 1.1; color: #2a120a; }
+
+.ingreso-form { display: flex; align-items: center; justify-content: center; padding: 48px 32px; background: var(--fondo); }
+.ingreso-form form { width: 100%; max-width: 360px; }
+.ingreso-form h2 { font-size: 1.75rem; margin: 0 0 6px; }
+.ingreso-form .texto-2 { margin-bottom: 28px; }
+.ingreso-form .form-control-lg { font-size: 1.05rem; padding: 0.75rem 0.9rem; }
+.ingreso-form .btn-lg { padding: 0.8rem 1rem; font-size: 1.05rem; }
+.ingreso-ayuda { margin: 22px 0 0; color: var(--texto-3); font-size: 0.88rem; line-height: 1.5; }
 
 /* ---------------------------------------------------------------- adaptable */
 @media (max-width: 1200px) {
@@ -258,7 +274,8 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   .riel-usuario { margin: 0 0 0 auto; border: 0; padding: 0; display: flex; gap: 10px; align-items: center; }
   .riel-usuario .riel-rol { display: none; }
   .contenido { padding: 18px 16px 32px; }
-  .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 32px 24px; }
+  .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 28px 24px; gap: 28px; }
+  .ingreso-datos { grid-template-columns: 1fr 1fr 1fr; gap: 16px; font-size: 0.85rem; }
   .resumen-banda { grid-template-columns: repeat(2, 1fr); }
 }
 

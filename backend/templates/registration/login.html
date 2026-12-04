@@ -3,43 +3,54 @@
 {% block titulo %}Ingresar · Bfish{% endblock %}
 {% block publico %}
 <div class="ingreso">
-  <section class="ingreso-marca">
-    <a class="marca" href="{% url 'login' %}">
-      <img src="{% static 'img/bfish.svg' %}" alt="" width="38" height="38">
-      <span><span class="marca-nombre">Bfish</span><span class="marca-sub">Procesadora · Maullín</span></span>
-    </a>
-    <div>
-      <h1>Control de calidad de la línea primaria</h1>
-      <p>Inspección automática de filetes con visión computacional, alertas de retiro en tiempo real y trazabilidad de cada turno.</p>
-    </div>
-    <p class="texto-3 small mb-0">Acceso restringido al personal autorizado de planta.</p>
-    <svg class="lineas" viewBox="0 0 560 360" fill="none" aria-hidden="true">
-      <path d="M40 180C90 70 260 30 400 90c60 26 110 60 140 90-30 30-80 64-140 90-140 60-310 20-360-90Z" stroke="#F28C6B" stroke-opacity=".35" stroke-width="2"/>
-      <path d="M170 95l55 85-55 85M260 80l62 100-62 100M350 100l50 80-50 80" stroke="#F28C6B" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/>
+  <section class="ingreso-marca" aria-label="Procesadora Bfish">
+    <svg class="ingreso-patron" viewBox="0 0 600 800" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M120 -40l150 220-150 220 150 220-150 220"/>
+        <path d="M260 -40l150 220-150 220 150 220-150 220"/>
+        <path d="M400 -40l150 220-150 220 150 220-150 220"/>
+        <path d="M540 -40l150 220-150 220 150 220-150 220"/>
+      </g>
     </svg>
+
+    <div class="ingreso-logo">
+      <svg viewBox="0 0 48 40" width="44" height="37" aria-hidden="true">
+        <path d="M3 20C7 9 21 5 33 11c5 2.5 9 6 12 9-3 3-7 6.5-12 9-12 6-26 2-30-9Z" fill="#2a120a"/>
+        <path d="M15 11.5l5 8.5-5 8.5M23 10.5l5.5 9.5-5.5 9.5M31 12.5l4.5 7.5-4.5 7.5" stroke="#f28c6b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <span>Bfish</span>
+    </div>
+
+    <div class="ingreso-titulo">
+      <h1>Control de calidad<br>de la línea primaria</h1>
+      <p>Cada filete se inspecciona con visión computacional al pasar por la cinta. Los defectos se avisan al operario antes de que la pieza llegue al empaque.</p>
+    </div>
+
+    <ul class="ingreso-datos">
+      <li><strong>&lt; 1 s</strong> entre la captura y la alerta</li>
+      <li><strong>4</strong> tipos de defecto vigilados</li>
+      <li><strong>100 %</strong> de los filetes con trazabilidad</li>
+    </ul>
   </section>
 
   <section class="ingreso-form">
     <form method="post" novalidate>
       {% csrf_token %}
-      <h2>Ingresar</h2>
-      <p class="texto-2 mb-4">Use su usuario de planta.</p>
+      <h2>Ingresar al sistema</h2>
+      <p class="texto-2">Procesadora Bfish, planta Maullín.</p>
       {% if request.GET.expirada %}
       <div class="aviso aviso--warning">La sesión se cerró por inactividad. Vuelva a ingresar.</div>
       {% endif %}
       {% if form.errors %}
       <div class="aviso aviso--error">El usuario o la contraseña no son correctos, o la cuenta está deshabilitada.</div>
       {% endif %}
-      <div class="mb-3">
-        <label class="form-label" for="id_username">Usuario</label>
-        <input class="form-control form-control-lg" id="id_username" name="username" autocomplete="username" autofocus required>
-      </div>
-      <div class="mb-4">
-        <label class="form-label" for="id_password">Contraseña</label>
-        <input class="form-control form-control-lg" id="id_password" name="password" type="password" autocomplete="current-password" required>
-      </div>
+      <label class="form-label" for="id_username">Usuario</label>
+      <input class="form-control form-control-lg mb-3" id="id_username" name="username" autocomplete="username" autofocus required>
+      <label class="form-label" for="id_password">Contraseña</label>
+      <input class="form-control form-control-lg mb-4" id="id_password" name="password" type="password" autocomplete="current-password" required>
       <input type="hidden" name="next" value="{{ next }}">
       <button class="btn btn-primary btn-lg w-100" type="submit">Ingresar</button>
+      <p class="ingreso-ayuda">¿No puede ingresar? Pida a un administrador del sistema que revise su cuenta.</p>
     </form>
   </section>
 </div>
