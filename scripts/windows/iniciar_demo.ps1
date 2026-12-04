@@ -26,25 +26,38 @@ if (-not (Test-Path $VPy)) {
     throw "No existe .venv. Ejecute primero scripts\windows\instalar.ps1"
 }
 
-$entorno = '$env:PYTHONUTF8="1"; $env:DB_ENGINE="sqlite"; $env:DJANGO_DEBUG="true"; ' +
-           '$env:STREAM_URL="http://localhost:8001/stream.mjpg";'
+# Variables de entorno de la demo: se definen en este proceso y las ventanas
+# hijas las heredan (pasarlas dentro de -Command perdia las comillas en Windows).
+$env:DB_ENGINE = "sqlite"
+$env:DJANGO_DEBUG = "true"
+$env:STREAM_URL = "http://localhost:8001/stream.mjpg"
 
 # Ventana 1: backend Django (Daphne) en http://localhost:8000
-$cmdBackend = "$entorno Set-Location '$Raiz\backend'; " +
-              "`$host.UI.RawUI.WindowTitle='Bfish - Backend Django'; & '$VPy' manage.py runserver 8000"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $cmdBackend
+$cmdBackend = "`$host.UI.RawUI.WindowTitle='Bfish - Backend Django'; & '$VPy' manage.py runserver 8000"
+Start-Process powershell -WorkingDirectory (Join-Path $Raiz "backend") -ArgumentList "-NoExit", "-Command", $cmdBackend
 
-Start-Sleep -Seconds 4
+# Espera a que el backend responda (hasta 60 s) antes de abrir el navegador.
+$listo = $false
+for ($i = 0; $i -lt 60 -and -not $listo; $i++) {
+    Start-Sleep -Seconds 1
+    try {
+        $r = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/salud/" -UseBasicParsing -TimeoutSec 2
+        $listo = $r.StatusCode -eq 200
+    } catch { }
+}
+if (-not $listo) {
+    Write-Host "El backend no respondio en 60 s. Revise la ventana 'Bfish - Backend Django'." -ForegroundColor Red
+}
 
 # Ventana 2: motor de vision (envia por HTTP al backend y publica MJPEG en :8001)
 $extra = ""
 if ($Mostrar) { $extra = "--mostrar" }
-$cmdVision = "`$env:PYTHONUTF8='1'; Set-Location '$Raiz\vision'; `$host.UI.RawUI.WindowTitle='Bfish - Motor de vision'; " +
+$cmdVision = "`$host.UI.RawUI.WindowTitle='Bfish - Motor de vision'; " +
              "& '$VPy' -m bfish_vision --fuente '$Fuente' --detector $Detector --pesos '$Pesos' " +
              "--transporte http --prob-defecto $ProbDefecto $extra"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", $cmdVision
+Start-Process powershell -WorkingDirectory (Join-Path $Raiz "vision") -ArgumentList "-NoExit", "-Command", $cmdVision
 
-Start-Sleep -Seconds 3
+Start-Sleep -Seconds 2
 Start-Process "http://localhost:8000"
 
 Write-Host "Demo iniciada." -ForegroundColor Green
