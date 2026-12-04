@@ -239,19 +239,15 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 
 .ingreso-marca {
   position: relative; overflow: hidden; isolation: isolate;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
-  padding: 44px 56px; background: var(--salmon); color: #2a120a;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 44px 64px; background: var(--salmon); color: #2a120a;
 }
 .ingreso-patron { position: absolute; top: 0; right: -4%; width: 52%; height: 100%; z-index: -1; }
 .ingreso-patron g { stroke: #e9785a; }
-.ingreso-logo { display: flex; align-items: center; gap: 12px; font-family: var(--fuente-cifras); font-size: 1.9rem; line-height: 1; }
-.ingreso-titulo h1 { font-family: var(--fuente-cifras); font-size: clamp(2.6rem, 4.6vw, 4.4rem); line-height: 0.98;
-  letter-spacing: -0.01em; margin: 0 0 22px; }
-.ingreso-titulo p { font-size: 1.12rem; line-height: 1.55; max-width: 40ch; margin: 0; color: rgba(42, 18, 10, 0.82); }
-.ingreso-datos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, auto);
-  justify-content: start; gap: 28px; font-size: 0.95rem; color: rgba(42, 18, 10, 0.8); }
-.ingreso-datos li { border-top: 2px solid rgba(42, 18, 10, 0.35); padding-top: 10px; max-width: 16ch; }
-.ingreso-datos strong { display: block; font-family: var(--fuente-cifras); font-size: 1.7rem; line-height: 1.1; color: #2a120a; }
+.ingreso-titulo svg { display: block; margin-bottom: 18px; }
+.ingreso-titulo h1 { font-family: var(--fuente-cifras); font-size: clamp(4.5rem, 9vw, 8rem); line-height: 0.9;
+  letter-spacing: -0.02em; margin: 0; }
+.ingreso-titulo p { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 500; margin: 14px 0 0; color: rgba(42, 18, 10, 0.85); }
 
 .ingreso-form { display: flex; align-items: center; justify-content: center; padding: 48px 32px; background: var(--fondo); }
 .ingreso-form form { width: 100%; max-width: 360px; }
@@ -274,8 +270,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   .riel-usuario { margin: 0 0 0 auto; border: 0; padding: 0; display: flex; gap: 10px; align-items: center; }
   .riel-usuario .riel-rol { display: none; }
   .contenido { padding: 18px 16px 32px; }
-  .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 28px 24px; gap: 28px; }
-  .ingreso-datos { grid-template-columns: 1fr 1fr 1fr; gap: 16px; font-size: 0.85rem; }
+  .ingreso { grid-template-columns: 1fr; } .ingreso-marca { padding: 36px 24px; }
   .ingreso-patron { width: 70%; opacity: 0.6; }
   .resumen-banda { grid-template-columns: repeat(2, 1fr); }
 }
