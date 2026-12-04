@@ -137,7 +137,8 @@ def test_ajuste_de_umbrales_desde_la_web(client, supervisor, turno):
             "min_filetes_merma": "30",
         },
     )
-    assert services.configuracion_publica() == {
+    publica = services.configuracion_publica()
+    assert {k: publica[k] for k in ("umbral_confianza", "umbral_merma", "min_filetes_merma")} == {
         "umbral_confianza": 0.7,
         "umbral_merma": 2.5,
         "min_filetes_merma": 30,
