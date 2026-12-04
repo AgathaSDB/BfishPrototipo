@@ -109,8 +109,7 @@ verá pasar los filetes con sus alertas de retiro.
   python -m bfish_vision --fuente http://IP-DEL-IPHONE:4747/video --detector simulado --transporte http
   ```
 
-Opciones útiles: `--prob-defecto 0.1` (más defectos en la demo), `--linea 0.6` (posición de la línea
-de decisión), `--sentido -1` (cinta de derecha a izquierda), `--mostrar` (ventana local de OpenCV).
+Opciones útiles: `--prob-defecto 0.1` (más defectos en la demo), `--decision linea --linea 0.6` (decidir al cruzar una línea, para cinta; `--ver-linea` la dibuja), `--sentido -1` (cinta de derecha a izquierda), `--mostrar` (ventana local de OpenCV).
 
 ---
 

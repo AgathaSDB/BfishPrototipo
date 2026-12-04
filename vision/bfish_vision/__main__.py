@@ -61,6 +61,20 @@ def argumentos(argv=None) -> argparse.Namespace:
         default=float(e("VISION_LINEA", "0.5")),
         help="Posición de la línea de decisión (fracción del ancho)",
     )
+    p.add_argument(
+        "--decision",
+        choices=["permanencia", "linea"],
+        default=e("VISION_DECISION", "permanencia"),
+        help="permanencia: decide al confirmar el defecto o tras unos fotogramas a la vista; "
+        "linea: decide al cruzar la línea (cinta)",
+    )
+    p.add_argument(
+        "--frames-decision",
+        type=int,
+        default=int(e("VISION_FRAMES_DECISION", "30")),
+        help="Modo permanencia: fotogramas sin defecto para declarar Conforme",
+    )
+    p.add_argument("--ver-linea", action="store_true", help="Dibujar la línea de decisión en el video")
     p.add_argument("--sentido", type=int, choices=[1, -1], default=int(e("VISION_SENTIDO", "1")))
     p.add_argument(
         "--umbral",
@@ -151,7 +165,14 @@ def main(argv=None) -> int:
             alto, ancho = frame.shape[:2]
             if detector is None:
                 detector = crear_detector(args, ancho, alto)
-                agregador = AgregadorFiletes(ancho, args.linea, estado["umbral"], sentido=args.sentido)
+                agregador = AgregadorFiletes(
+                    ancho,
+                    args.linea,
+                    estado["umbral"],
+                    sentido=args.sentido,
+                    modo=args.decision,
+                    frames_decision=args.frames_decision,
+                )
 
             t0 = time.perf_counter()
             detecciones = detector.detectar(frame)
@@ -181,7 +202,7 @@ def main(argv=None) -> int:
             anotado = anotar(
                 frame,
                 detecciones,
-                agregador.linea_x,
+                agregador.linea_x if args.ver_linea else None,
                 agregador.umbral_confianza,
                 recientes,
                 {

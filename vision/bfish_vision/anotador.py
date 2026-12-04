@@ -1,4 +1,4 @@
-"""Dibujo de cajas delimitadoras, línea de decisión y HUD sobre el fotograma."""
+"""Dibujo de cajas delimitadoras y HUD sobre el fotograma."""
 
 from __future__ import annotations
 
@@ -18,17 +18,15 @@ COLOR_LINEA = (255, 200, 0)
 def anotar(
     frame: np.ndarray,
     detecciones: list[Deteccion],
-    linea_x: float,
+    linea_x: float | None,
     umbral_confianza: float,
     recientes: dict[int, tuple[FileteInspeccionado, float]],
     hud: dict,
 ) -> np.ndarray:
     alto = frame.shape[0]
-    x = int(linea_x)
-    cv2.line(frame, (x, 0), (x, alto), COLOR_LINEA, 2)
-    cv2.putText(
-        frame, "linea de decision", (x + 6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, COLOR_LINEA, 1, cv2.LINE_AA
-    )
+    if linea_x is not None:  # solo se dibuja si se pide explícitamente (--ver-linea)
+        x = int(linea_x)
+        cv2.line(frame, (x, 0), (x, alto), COLOR_LINEA, 2)
 
     ahora = time.monotonic()
     for d in detecciones:

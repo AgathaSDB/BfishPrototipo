@@ -114,3 +114,41 @@ def test_payload_cumple_el_contrato_del_backend():
     }
     assert payload["tipo"] == "inferencia"
     assert payload["timestamp_captura"] == 2000.0
+
+
+def test_permanencia_filete_quieto_con_defecto_se_cuenta_una_vez():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_decision=30)
+    pasos = [[filete(4, 300), defecto("hematoma", 340, 0.8)] for _ in range(60)]
+    res = recorrer(ag, pasos)
+    assert len(res) == 1
+    assert res[0].resultado == "Defectuoso"
+    assert res[0].clase_defecto == "Hematoma"
+
+
+def test_permanencia_defecto_se_confirma_en_varios_fotogramas():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_confirmacion_defecto=3)
+    pasos = [[filete(4, 300), defecto("hematoma", 340, 0.8)], [filete(4, 300)]]
+    assert recorrer(ag, pasos) == []
+    res = ag.procesar([filete(4, 300), defecto("hematoma", 340, 0.8)], 3, 3000.0)
+    res += ag.procesar([filete(4, 300), defecto("hematoma", 340, 0.8)], 4, 4000.0)
+    assert [r.resultado for r in res] == ["Defectuoso"]
+
+
+def test_permanencia_filete_sin_defecto_es_conforme_tras_los_fotogramas_minimos():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_decision=10)
+    assert recorrer(ag, [[filete(9, 200)]] * 9) == []
+    res = ag.procesar([filete(9, 200)], 10, 10000.0)
+    assert [r.resultado for r in res] == ["Conforme"]
+
+
+def test_permanencia_defecto_bajo_umbral_no_confirma():
+    ag = AgregadorFiletes(ancho_frame=1000, umbral_confianza=0.6, modo="permanencia", frames_decision=10)
+    res = recorrer(ag, [[filete(2, 200), defecto("espina", 240, 0.4)]] * 12)
+    assert [r.resultado for r in res] == ["Conforme"]
+
+
+def test_modo_desconocido_se_rechaza():
+    import pytest
+
+    with pytest.raises(ValueError):
+        AgregadorFiletes(ancho_frame=1000, modo="otro")

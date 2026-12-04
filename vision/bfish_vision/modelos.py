@@ -45,6 +45,8 @@ class EstadoTrack:
     confianzas_filete: list[float] = field(default_factory=list)
     mejor_defecto: str | None = None
     mejor_confianza_defecto: float = 0.0
+    frames_vistos: int = 0
+    frames_con_defecto: int = 0
     emitido: bool = False
 
     def registrar_defecto(self, clase: str, confianza: float) -> None:

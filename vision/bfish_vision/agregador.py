@@ -1,10 +1,17 @@
 """Agregación por track: una decisión de calidad por cada filete físico.
 
-ByteTrack asigna un identificador estable a cada filete mientras cruza el
+ByteTrack asigna un identificador estable a cada filete mientras está en el
 campo visual. Los defectos detectados en cualquier fotograma se asocian al
-filete que los contiene, y el resultado se emite UNA sola vez, cuando el
-centro del filete cruza la línea de decisión (evita conteos duplicados,
-criterio de la prueba de caja negra: error de conteo < 1 %).
+filete que los contiene, y el resultado se emite UNA sola vez por track
+(evita conteos duplicados, criterio de la prueba de caja negra: error de
+conteo < 1 %). Hay dos modos de decisión:
+
+* ``permanencia`` (por defecto): el filete se decide cuando el defecto se
+  confirma en varios fotogramas (Defectuoso) o cuando el filete lleva el
+  tiempo mínimo a la vista sin defectos (Conforme). Sirve tanto para la cinta
+  como para la demo con el filete quieto frente a la cámara.
+* ``linea``: el filete se decide cuando su centro cruza una línea vertical
+  imaginaria (cinta transportadora con avance continuo).
 """
 
 from __future__ import annotations
@@ -30,6 +37,9 @@ class AgregadorFiletes:
         frames_minimos: int = 3,
         sentido: int = 1,
         emitir_perdidos: bool = False,
+        modo: str = "linea",
+        frames_decision: int = 20,
+        frames_confirmacion_defecto: int = 3,
     ) -> None:
         """
         :param posicion_linea: fracción del ancho donde se toma la decisión.
@@ -39,7 +49,14 @@ class AgregadorFiletes:
         :param emitir_perdidos: si es True, también se emiten tracks que se
             pierden antes de cruzar la línea (riesgo de duplicar ante cambios
             de identificador; por defecto solo cuenta cruces de línea).
+        :param modo: ``"linea"`` o ``"permanencia"`` (ver docstring del módulo).
+        :param frames_decision: modo permanencia, fotogramas a la vista sin
+            defecto para declarar el filete Conforme.
+        :param frames_confirmacion_defecto: modo permanencia, fotogramas con
+            un defecto sobre el umbral para declararlo Defectuoso.
         """
+        if modo not in ("linea", "permanencia"):
+            raise ValueError(f"Modo de decisión desconocido: {modo}")
         self.ancho_frame = ancho_frame
         self.posicion_linea = posicion_linea
         self.umbral_confianza = umbral_confianza
@@ -47,6 +64,9 @@ class AgregadorFiletes:
         self.frames_minimos = frames_minimos
         self.sentido = 1 if sentido >= 0 else -1
         self.emitir_perdidos = emitir_perdidos
+        self.modo = modo
+        self.frames_decision = max(1, frames_decision)
+        self.frames_confirmacion_defecto = max(1, frames_confirmacion_defecto)
         self.tracks: dict[int, EstadoTrack] = {}
         self.emitidos = 0
 
@@ -59,6 +79,14 @@ class AgregadorFiletes:
         if self.sentido > 0:
             return previo < linea <= actual
         return previo > linea >= actual
+
+    def _decidir(self, estado: EstadoTrack, cx: float) -> bool:
+        if self.modo == "linea":
+            return self._cruzo_linea(estado.centro_x_previo, cx)
+        return (
+            estado.frames_con_defecto >= self.frames_confirmacion_defecto
+            or estado.frames_vistos >= self.frames_decision
+        )
 
     def _resultado(self, estado: EstadoTrack, ts_ms: float, bbox) -> FileteInspeccionado:
         estado.emitido = True
@@ -103,10 +131,14 @@ class AgregadorFiletes:
                 )
                 self.tracks[filete.track_id] = estado
             estado.confianzas_filete.append(filete.confianza)
+            estado.frames_vistos += 1
+            defecto_confiable = False
             for defecto in defectos:
                 if filete.contiene(defecto.centro):
                     estado.registrar_defecto(defecto.clase, defecto.confianza)
-            if not estado.emitido and self._cruzo_linea(estado.centro_x_previo, cx):
+                    defecto_confiable |= defecto.confianza >= self.umbral_confianza
+            estado.frames_con_defecto += defecto_confiable
+            if not estado.emitido and self._decidir(estado, cx):
                 decididos.append(self._resultado(estado, ts_ms, filete.bbox))
             estado.centro_x_previo = cx
             estado.ultimo_frame = indice_frame
