@@ -149,10 +149,15 @@
 
   function actualizarMotor(ev) {
     const cam = $("estado-camara");
-    const conectada = ev.camara === "conectada";
-    cam.textContent = conectada ? "Cámara conectada" : "Cámara desconectada";
+    const estados = {
+      conectada: ["Cámara conectada", "chip--ok"],
+      conectando: ["Conectando cámara", "chip--aviso"],
+    };
+    const [texto, clase] = estados[ev.camara] || ["Cámara desconectada", "chip--alerta"];
+    const origen = (ev.fuente || "").startsWith("webcam") ? "webcam" : (ev.fuente || "").startsWith("red:") ? "iPhone" : "";
+    cam.textContent = origen ? `${texto} (${origen})` : texto;
     cam.title = ev.fuente || "";
-    cam.className = "chip " + (conectada ? "chip--ok" : "chip--alerta");
+    cam.className = "chip " + clase;
     if (ev.fps != null) $("estado-fps").textContent = `${Number(ev.fps).toFixed(1)} FPS`;
   }
 

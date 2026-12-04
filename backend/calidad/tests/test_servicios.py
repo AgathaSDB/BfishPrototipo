@@ -24,17 +24,19 @@ def test_supervisor_abre_turno(turno, supervisor):
 
 def test_operario_no_puede_abrir_turno(operario, config):
     with pytest.raises(PermissionError):
-        services.abrir_turno(operario, "Turno X")
+        services.abrir_turno(operario, "Turno A")
 
 
 def test_no_se_permiten_dos_turnos_abiertos(turno, supervisor):
     with pytest.raises(services.ErrorNegocio):
-        services.abrir_turno(supervisor, "Otro")
+        services.abrir_turno(supervisor, "Turno B")
 
 
-def test_nombre_de_turno_obligatorio(supervisor, config):
+@pytest.mark.parametrize("nombre", ["   ", "", "Turno C", "Turno Mañana", "turno a"])
+def test_solo_se_aceptan_turno_a_y_turno_b(supervisor, config, nombre):
     with pytest.raises(services.ErrorNegocio):
-        services.abrir_turno(supervisor, "   ")
+        services.abrir_turno(supervisor, nombre)
+    assert not LoteTurno.objects.exists()
 
 
 def test_cerrar_turno_consolida_metricas(turno, supervisor, cargar_filetes):
@@ -211,8 +213,59 @@ def test_registrar_latencia():
 
 
 def test_turno_para_instante_respeta_intervalos(supervisor, config):
-    t1 = services.abrir_turno(supervisor, "T1")
+    t1 = services.abrir_turno(supervisor, "Turno A")
     services.cerrar_turno(t1, supervisor)
-    t2 = services.abrir_turno(supervisor, "T2")
+    t2 = services.abrir_turno(supervisor, "Turno B")
     assert services.turno_para_instante(t2.fecha_inicio) == t2
     assert LoteTurno.objects.count() == 2
+
+
+# ----------------------------------------------------------------- cámara
+@pytest.mark.parametrize(
+    ("entrada", "esperada"),
+    [
+        ("192.168.0.10", "http://192.168.0.10:4747/video"),
+        (" 192.168.0.10 ", "http://192.168.0.10:4747/video"),
+        ("192.168.0.10:8080", "http://192.168.0.10:8080/video"),
+        ("http://10.0.0.5:4747/mjpegfeed", "http://10.0.0.5:4747/mjpegfeed"),
+        ("", ""),
+    ],
+)
+def test_normalizar_direccion_iphone(entrada, esperada):
+    assert services.normalizar_direccion_iphone(entrada) == esperada
+
+
+def test_supervisor_cambia_entre_iphone_y_webcam(supervisor, config):
+    services.cambiar_camara(supervisor, "iphone", "192.168.0.10")
+    publica = services.configuracion_publica()
+    assert publica["fuente_camara"] == "iphone"
+    assert publica["iphone_url"] == "http://192.168.0.10:4747/video"
+    services.cambiar_camara(supervisor, "webcam")
+    publica = services.configuracion_publica()
+    assert publica["fuente_camara"] == "webcam"
+    assert publica["iphone_url"] == "http://192.168.0.10:4747/video", (
+        "la IP se conserva para volver al iPhone"
+    )
+    services.cambiar_camara(supervisor, "iphone")
+    assert services.configuracion_publica()["fuente_camara"] == "iphone"
+
+
+def test_iphone_sin_direccion_es_rechazado(supervisor, config):
+    with pytest.raises(services.ErrorNegocio):
+        services.cambiar_camara(supervisor, "iphone", "")
+
+
+def test_operario_tambien_cambia_la_camara(operario, config):
+    services.cambiar_camara(operario, "webcam")
+    assert services.configuracion_publica()["fuente_camara"] == "webcam"
+
+
+def test_cuenta_deshabilitada_no_cambia_la_camara(operario, config):
+    operario.activo = False
+    with pytest.raises(PermissionError):
+        services.cambiar_camara(operario, "webcam")
+
+
+def test_camara_desconocida(supervisor, config):
+    with pytest.raises(services.ErrorNegocio):
+        services.cambiar_camara(supervisor, "basler")

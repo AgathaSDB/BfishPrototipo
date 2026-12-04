@@ -106,6 +106,13 @@ class UsuarioRoles(AbstractBaseUser):
         return self.tiene_rol_minimo(Rol.ADMINISTRADOR)
 
 
+class NombreTurno(models.TextChoices):
+    """Turnos normalizados de la línea primaria."""
+
+    TURNO_A = "Turno A", "Turno A"
+    TURNO_B = "Turno B", "Turno B"
+
+
 class LoteTurnoQuerySet(models.QuerySet):
     def activos(self):
         return self.filter(fecha_cierre__isnull=True)
@@ -123,7 +130,7 @@ class LoteTurno(models.Model):
     )
     fecha_inicio = models.DateTimeField(default=timezone.now)
     fecha_cierre = models.DateTimeField(null=True, blank=True)
-    nombre_turno = models.CharField(max_length=60)
+    nombre_turno = models.CharField(max_length=60, choices=NombreTurno.choices)
     total_filetes = models.IntegerField(default=0)
 
     objects = LoteTurnoQuerySet.as_manager()
@@ -248,6 +255,11 @@ class Alerta(models.Model):
 # ---------------------------------------------------------------------------
 
 
+class FuenteCamara(models.TextChoices):
+    IPHONE = "iphone", "Cámara del iPhone"
+    WEBCAM = "webcam", "Webcam del computador"
+
+
 class ConfiguracionSistema(models.Model):
     """Umbrales vigentes del sistema (registro único). Ajustables por Supervisor."""
 
@@ -264,6 +276,18 @@ class ConfiguracionSistema(models.Model):
     min_filetes_merma = models.PositiveIntegerField(
         default=20,
         help_text="Filetes mínimos procesados antes de evaluar la tasa de merma.",
+    )
+    fuente_camara = models.CharField(
+        max_length=10,
+        choices=FuenteCamara.choices,
+        default=FuenteCamara.IPHONE,
+        help_text="Cámara que usa el motor de visión.",
+    )
+    iphone_direccion = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Dirección del video de DroidCam, p. ej. http://192.168.0.10:4747/video",
     )
     actualizado_por = models.ForeignKey(UsuarioRoles, on_delete=models.SET_NULL, null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)

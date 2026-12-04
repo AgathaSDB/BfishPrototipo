@@ -31,6 +31,22 @@
         <div class="progreso"><span id="alerta-barra"></span></div>
       </div>
     </div>
+    <form method="post" action="{% url 'cambiar_camara' %}" class="panel camara" id="form-camara" aria-label="Cámara">
+      {% csrf_token %}
+      <span class="camara-titulo">Cámara</span>
+      <div class="segmentado">
+        {% for valor, etiqueta in form_camara.fields.fuente_camara.choices %}
+        <input type="radio" class="btn-check" name="fuente_camara" id="camara-{{ valor }}" value="{{ valor }}" {% if config.fuente_camara == valor %}checked{% endif %}>
+        <label for="camara-{{ valor }}">{{ etiqueta }}</label>
+        {% endfor %}
+      </div>
+      <div class="camara-ip" id="campo-iphone">
+        <label class="visually-hidden" for="id_iphone_direccion">IP del iPhone (DroidCam)</label>
+        <input class="form-control" id="id_iphone_direccion" name="iphone_direccion" placeholder="IP del iPhone, p. ej. 192.168.0.10"
+               value="{{ config.iphone_direccion }}" autocomplete="off" title="Puede escribir solo la IP; el puerto 4747 se completa solo.">
+      </div>
+      <button class="btn btn-primary" type="submit">Usar esta cámara</button>
+    </form>
     <div class="merma-critica d-none" id="panel-merma" role="alert">
       <strong>Merma crítica:</strong> <span id="merma-detalle"></span>
       {% if user.es_supervisor %}<div class="small texto-2 mt-1">Revise la fileteadora y registre la medida correctiva en «Desviaciones pendientes».</div>{% endif %}
@@ -84,10 +100,15 @@
       {% else %}
         <form method="post" action="{% url 'abrir_turno' %}">
           {% csrf_token %}
-          <div class="mb-3">
-            <label class="form-label" for="id_nombre_turno">Nombre del turno</label>
-            <input class="form-control" id="id_nombre_turno" name="nombre_turno" maxlength="60" required placeholder="Turno mañana">
-          </div>
+          <fieldset class="mb-3">
+            <legend class="form-label">Turno</legend>
+            <div class="segmentado">
+              {% for valor, etiqueta in form_apertura.fields.nombre_turno.choices %}
+              <input type="radio" class="btn-check" name="nombre_turno" id="turno-{{ forloop.counter }}" value="{{ valor }}" required {% if forloop.first %}checked{% endif %}>
+              <label for="turno-{{ forloop.counter }}">{{ etiqueta }}</label>
+              {% endfor %}
+            </div>
+          </fieldset>
           <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="id_calibracion" name="calibracion_verificada" required>
             <label class="form-check-label" for="id_calibracion">{{ form_apertura.calibracion_verificada.label }}</label>
@@ -136,4 +157,18 @@
   };
 </script>
 <script src="{% static 'js/dashboard.js' %}"></script>
+<script>
+  // Muestra la IP del iPhone solo cuando esa cámara está seleccionada.
+  (function () {
+    const form = document.getElementById("form-camara");
+    if (!form) return;
+    const campo = document.getElementById("campo-iphone");
+    const actualizar = () => {
+      const iphone = form.querySelector('input[name="fuente_camara"]:checked')?.value === "iphone";
+      campo.hidden = !iphone;
+    };
+    form.addEventListener("change", actualizar);
+    actualizar();
+  })();
+</script>
 {% endblock %}

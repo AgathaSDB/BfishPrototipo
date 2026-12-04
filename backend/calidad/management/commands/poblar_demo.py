@@ -15,6 +15,7 @@ from calidad.models import (
     Alerta,
     ClaseDefecto,
     LoteTurno,
+    NombreTurno,
     RegistroFilete,
     ResultadoFilete,
     Rol,
@@ -44,7 +45,7 @@ class Command(BaseCommand):
             manana = inicio.hour < 12
             turno = LoteTurno.objects.create(
                 id_usuario=responsable,
-                nombre_turno=f"{'Turno Mañana' if manana else 'Turno Tarde'} (demo)",
+                nombre_turno=NombreTurno.TURNO_A if manana else NombreTurno.TURNO_B,
                 fecha_inicio=inicio,
                 fecha_cierre=inicio + timedelta(hours=6),
                 total_filetes=op["filetes"],

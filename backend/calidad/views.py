@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from . import reportes, services
 from .forms import (
     AperturaTurnoForm,
+    CamaraForm,
     FiltroReporteForm,
     MedidaCorrectivaForm,
     UmbralesForm,
@@ -42,6 +43,7 @@ def dashboard(request):
             "config": ConfiguracionSistema.actual(),
             "form_apertura": AperturaTurnoForm(),
             "form_medida": MedidaCorrectivaForm(),
+            "form_camara": CamaraForm(),
             "mermas_pendientes": pendientes,
             # La pantalla de monitoreo permanece abierta durante el turno; las demás
             # páginas expiran por inactividad (SESION_INACTIVIDAD_SEGUNDOS).
@@ -55,7 +57,7 @@ def dashboard(request):
 def abrir_turno(request):
     form = AperturaTurnoForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Debe indicar el nombre y confirmar la verificación óptica.")
+        messages.error(request, "Seleccione el turno (A o B) y confirme la verificación óptica.")
         return redirect("dashboard")
     try:
         turno = services.abrir_turno(request.user, form.cleaned_data["nombre_turno"])
@@ -63,6 +65,28 @@ def abrir_turno(request):
         messages.error(request, str(exc))
     else:
         messages.success(request, f"Turno «{turno.nombre_turno}» abierto. Línea habilitada.")
+    return redirect("dashboard")
+
+
+@login_required
+@require_POST
+def cambiar_camara(request):
+    form = CamaraForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Seleccione la cámara que quiere usar.")
+        return redirect("dashboard")
+    try:
+        config = services.cambiar_camara(
+            request.user, form.cleaned_data["fuente_camara"], form.cleaned_data["iphone_direccion"]
+        )
+    except services.ErrorNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request,
+            f"Cámara cambiada a «{config.get_fuente_camara_display()}». "
+            "El video se actualiza en unos segundos.",
+        )
     return redirect("dashboard")
 
 

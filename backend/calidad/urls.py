@@ -14,6 +14,7 @@ urlpatterns = [
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("turnos/abrir/", views.abrir_turno, name="abrir_turno"),
+    path("camara/", views.cambiar_camara, name="cambiar_camara"),
     path("turnos/<int:id_turno>/cerrar/", views.cerrar_turno, name="cerrar_turno"),
     path("turnos/<int:id_turno>/filetes.csv", views.detalle_turno_csv, name="detalle_turno_csv"),
     path("alertas/<int:id_alerta>/medida/", views.registrar_medida, name="registrar_medida"),

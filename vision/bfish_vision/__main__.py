@@ -20,7 +20,7 @@ import time
 from .agregador import AgregadorFiletes
 from .anotador import anotar
 from .emisor import EmisorHTTP, EmisorTCP
-from .fuentes import FuenteResiliente, crear_fuente
+from .fuentes import FuenteConmutable, especificacion_desde_config
 from .streaming import BufferFotograma, iniciar_en_hilo
 
 logger = logging.getLogger("bfish.vision")
@@ -32,7 +32,13 @@ def argumentos(argv=None) -> argparse.Namespace:
     p.add_argument(
         "--fuente",
         default=e("VISION_FUENTE", "sintetica"),
-        help="0 | basler[:ip] | rtsp://... | http://... | archivo.mp4 | sintetica",
+        help="auto (se elige en el panel Cámara del Dashboard) | 0 | basler[:ip] | http://... "
+        "| archivo.mp4 | sintetica",
+    )
+    p.add_argument(
+        "--webcam",
+        default=e("VISION_WEBCAM", "0"),
+        help="Índice de la webcam del computador cuando se elige 'Webcam' en el Dashboard",
     )
     p.add_argument("--detector", choices=["yolo", "simulado"], default=e("VISION_DETECTOR", "simulado"))
     p.add_argument("--pesos", default=e("VISION_PESOS", "modelos/best.pt"))
@@ -76,7 +82,9 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = argumentos(argv)
 
-    fuente = FuenteResiliente(crear_fuente(args.fuente))
+    fuente = FuenteConmutable()
+    if args.fuente != "auto":
+        fuente.solicitar(args.fuente)
     buffer = BufferFotograma()
     iniciar_en_hilo(buffer, args.stream_host, args.stream_puerto)
 
@@ -86,7 +94,13 @@ def main(argv=None) -> int:
 
     def al_recibir_acuse(acuse: dict) -> None:
         config = acuse.get("config")
-        if config and abs(config["umbral_confianza"] - estado["umbral"]) > 1e-9:
+        if not config:
+            return
+        if args.fuente == "auto":
+            especificacion = especificacion_desde_config(config, args.webcam)
+            if especificacion and fuente.solicitar(especificacion):
+                logger.info("Se seleccionó otra cámara en el Dashboard: %s", especificacion)
+        if abs(config["umbral_confianza"] - estado["umbral"]) > 1e-9:
             estado["umbral"] = config["umbral_confianza"]
             if agregador is not None:
                 agregador.umbral_confianza = estado["umbral"]
@@ -106,13 +120,19 @@ def main(argv=None) -> int:
     indice, filetes, defectuosos = 0, 0, 0
     fps, inferencia_ms = 0.0, 0.0
     ultimo_latido, ultimo_estado_camara = 0.0, None
+    cambios_vistos = 0
     recientes: dict = {}
     t_prev = time.perf_counter()
 
     try:
         while activo["si"]:
             ok, frame, ts_ms = fuente.leer()
-            camara = "conectada" if fuente.conectada else "desconectada"
+            if fuente.cambios != cambios_vistos:
+                # Otra cámara: otro tamaño de imagen y otros tracks.
+                cambios_vistos = fuente.cambios
+                detector, agregador = None, None
+                recientes.clear()
+            camara = fuente.estado
             if time.monotonic() - ultimo_latido > 2 or camara != ultimo_estado_camara:
                 emisor.enviar(
                     {

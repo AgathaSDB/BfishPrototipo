@@ -41,7 +41,7 @@ def config(db):
 
 @pytest.fixture
 def turno(supervisor, config):
-    return services.abrir_turno(supervisor, "Turno Mañana")
+    return services.abrir_turno(supervisor, "Turno A")
 
 
 @pytest.fixture

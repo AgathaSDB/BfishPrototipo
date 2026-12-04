@@ -97,15 +97,27 @@ def test_contrasenas_distintas_son_rechazadas(client, administrador, config):
 # ----------------------------------------------------------- flujos del supervisor
 def test_abrir_turno_exige_verificacion_optica(client, supervisor, config):
     ingresar(client, supervisor)
-    client.post(reverse("abrir_turno"), {"nombre_turno": "Mañana"})
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno A"})
     assert services.obtener_turno_activo() is None
-    client.post(reverse("abrir_turno"), {"nombre_turno": "Mañana", "calibracion_verificada": "on"})
-    assert services.obtener_turno_activo().nombre_turno == "Mañana"
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno A", "calibracion_verificada": "on"})
+    assert services.obtener_turno_activo().nombre_turno == "Turno A"
+
+
+def test_no_se_puede_escribir_otro_nombre_de_turno(client, supervisor, config):
+    ingresar(client, supervisor)
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno inventado", "calibracion_verificada": "on"})
+    assert services.obtener_turno_activo() is None
+
+
+def test_dashboard_ofrece_solo_turno_a_y_b(client, supervisor, config):
+    html = ingresar(client, supervisor).get(reverse("dashboard")).content.decode()
+    assert 'value="Turno A"' in html and 'value="Turno B"' in html
+    assert 'name="nombre_turno" maxlength' not in html
 
 
 def test_operario_no_puede_abrir_turno_por_post(client, operario, config):
     r = ingresar(client, operario).post(
-        reverse("abrir_turno"), {"nombre_turno": "X", "calibracion_verificada": "on"}
+        reverse("abrir_turno"), {"nombre_turno": "Turno A", "calibracion_verificada": "on"}
     )
     assert r.status_code == 403
 
@@ -213,3 +225,36 @@ def test_api_latencia(client, operario):
     assert r.json()["latencia_ms"] == 800.0
     r = client.post("/api/latencia/", {}, content_type="application/json")
     assert r.status_code == 400
+
+
+# ----------------------------------------------------------- cámara
+def test_supervisor_cambia_la_camara_desde_el_dashboard(client, supervisor, config):
+    ingresar(client, supervisor)
+    r = client.post(
+        reverse("cambiar_camara"), {"fuente_camara": "iphone", "iphone_direccion": "192.168.0.10"}
+    )
+    assert r.status_code == 302
+    assert services.configuracion_publica()["iphone_url"] == "http://192.168.0.10:4747/video"
+    client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "iphone_direccion": ""})
+    assert services.configuracion_publica()["fuente_camara"] == "webcam"
+
+
+def test_operario_ve_y_cambia_la_camara(client, operario, config):
+    ingresar(client, operario)
+    html = client.get(reverse("dashboard")).content.decode()
+    assert "Usar esta cámara" in html and "Webcam del computador" in html
+    assert "Abrir turno" not in html, "el operario no gestiona turnos"
+    r = client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "iphone_direccion": ""})
+    assert r.status_code == 302
+    assert services.configuracion_publica()["fuente_camara"] == "webcam"
+
+
+def test_cambiar_camara_exige_sesion(client, config):
+    r = client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam"})
+    assert r.status_code == 302 and reverse("login") in r["Location"]
+
+
+def test_el_acuse_al_motor_incluye_la_camara(client, supervisor, turno, payload):
+    services.cambiar_camara(supervisor, "webcam")
+    r = client.post("/api/ingesta/", {**payload(), "token": "tok"}, content_type="application/json")
+    assert r.json()["config"]["fuente_camara"] == "webcam"

@@ -4,15 +4,20 @@
 
   Uso:
     powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
-    ... -Fuente 0                                  # webcam del notebook o camara virtual
-    ... -Fuente http://192.168.1.20:4747/video     # iPhone transmitiendo por WiFi
+    ... -Camara iphone -IphoneIp 192.168.0.10      # camara del iPhone (DroidCam)
+    ... -Camara webcam                             # webcam del computador
+    ... -Fuente sintetica -Detector simulado       # cinta simulada, sin camara
     ... -Fuente C:\videos\cinta.mp4                # archivo de video
-  Para el iPhone tambien puede usar scripts\windows\DEMO_IPHONE.cmd (doble clic).
+  Con -Fuente auto (por defecto) la camara se elige tambien desde el Dashboard
+  (panel "Camara", disponible para operario y supervisor) y se puede cambiar sin reiniciar.
+  Doble clic: scripts\windows\DEMO_IPHONE.cmd o scripts\windows\DEMO_WEBCAM.cmd
     ... -ProbDefecto 0.1                           # mas defectos en la simulacion
     ... -Detector yolo -Pesos vision\modelos\best.pt   # cuando tengan el modelo entrenado
 #>
 param(
-    [string]$Fuente = "sintetica",
+    [string]$Fuente = "auto",
+    [ValidateSet("", "iphone", "webcam")][string]$Camara = "",
+    [string]$IphoneIp = "",
     [ValidateSet("simulado", "yolo")][string]$Detector = "simulado",
     [string]$Pesos = "modelos\best.pt",
     [double]$ProbDefecto = 0.05,
@@ -35,6 +40,16 @@ if (-not (Test-Path $VPy)) {
 $env:DB_ENGINE = "sqlite"
 $env:DJANGO_DEBUG = "true"
 $env:STREAM_URL = "http://localhost:8001/stream.mjpg"
+
+# Base de datos al dia (nuevas tablas o columnas) y camara inicial.
+Push-Location (Join-Path $Raiz "backend")
+& $VPy manage.py migrate --noinput | Out-Null
+if ($Camara -ne "") {
+    $argsCamara = @("manage.py", "configurar_camara", "--fuente", $Camara)
+    if ($IphoneIp -ne "") { $argsCamara += @("--direccion", $IphoneIp) }
+    & $VPy @argsCamara
+}
+Pop-Location
 
 # Ventana 1: backend Django (Daphne) en http://localhost:8000
 $cmdBackend = "`$host.UI.RawUI.WindowTitle='Bfish - Backend Django'; & '$VPy' manage.py runserver 8000"

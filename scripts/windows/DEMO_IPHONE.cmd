@@ -33,7 +33,8 @@ if not exist datasets mkdir datasets
 
 set DETECTOR=simulado
 if exist "vision\modelos\best.pt" set DETECTOR=yolo
-echo Camara: %FUENTE%
+echo Camara: iPhone %FUENTE%
+echo Si el iPhone no funciona, cambie a la webcam en el panel "Camara" del Dashboard.
 echo Detector: %DETECTOR%
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0iniciar_demo.ps1" -Fuente "%FUENTE%" -Detector %DETECTOR%
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0iniciar_demo.ps1" -Camara iphone -IphoneIp "%FUENTE%" -Detector %DETECTOR%
 pause

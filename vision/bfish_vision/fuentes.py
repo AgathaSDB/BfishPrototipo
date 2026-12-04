@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import threading
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -50,14 +52,33 @@ class FuenteOpenCV(FuenteVideo):
         self.es_archivo = Path(origen).is_file()
         self.repetir = repetir
         self.captura: cv2.VideoCapture | None = None
-        self.nombre = f"archivo:{Path(origen).name}" if self.es_archivo else f"opencv:{origen}"
+        if self.es_archivo:
+            self.nombre = f"archivo:{Path(origen).name}"
+        elif origen.isdigit():
+            self.nombre = f"webcam:{origen}"
+        else:
+            self.nombre = f"red:{origen}"
         self._periodo_archivo = 0.0
         self._ultimo = 0.0
 
     def abrir(self) -> bool:
         self.cerrar()
-        destino = int(self.origen) if self.origen.isdigit() else self.origen
-        self.captura = cv2.VideoCapture(destino)
+        if self.origen.isdigit():
+            # DirectShow abre la webcam mucho más rápido que MSMF en Windows.
+            api = cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY
+            self.captura = cv2.VideoCapture(int(self.origen), api)
+        elif "://" in self.origen:
+            # Tiempos de espera acotados: si el iPhone no responde, no se bloquea el motor.
+            parametros = []
+            for nombre in ("CAP_PROP_OPEN_TIMEOUT_MSEC", "CAP_PROP_READ_TIMEOUT_MSEC"):
+                if hasattr(cv2, nombre):
+                    parametros += [getattr(cv2, nombre), 5000]
+            if parametros:
+                self.captura = cv2.VideoCapture(self.origen, cv2.CAP_FFMPEG, parametros)
+            else:
+                self.captura = cv2.VideoCapture(self.origen)
+        else:
+            self.captura = cv2.VideoCapture(self.origen)
         if self.ancho and self.alto:
             self.captura.set(cv2.CAP_PROP_FRAME_WIDTH, self.ancho)
             self.captura.set(cv2.CAP_PROP_FRAME_HEIGHT, self.alto)
@@ -251,3 +272,81 @@ class FuenteResiliente:
 
     def cerrar(self) -> None:
         self.fuente.cerrar()
+
+
+class FuenteConmutable:
+    """Fuente que se puede cambiar en caliente (p. ej., iPhone <-> webcam).
+
+    El cambio lo solicita otro hilo (el acuse del backend) y se aplica en el
+    bucle de captura, para no cerrar la cámara mientras se está leyendo.
+    """
+
+    SEGUNDOS_CONECTANDO = 15.0
+
+    def __init__(self, intervalo_reintento: float = 3.0) -> None:
+        self.intervalo = intervalo_reintento
+        self._candado = threading.Lock()
+        self._pendiente: str | None = None
+        self._actual: FuenteResiliente | None = None
+        self.especificacion: str | None = None
+        self.cambios = 0
+        self._cambiada_en = 0.0
+
+    def solicitar(self, especificacion: str) -> bool:
+        """Pide usar otra cámara. Devuelve True si implica un cambio."""
+        with self._candado:
+            vigente = self._pendiente or self.especificacion
+            if not especificacion or especificacion == vigente:
+                return False
+            self._pendiente = especificacion
+            return True
+
+    def _aplicar_pendiente(self) -> None:
+        with self._candado:
+            pendiente, self._pendiente = self._pendiente, None
+        if pendiente is None:
+            return
+        if self._actual is not None:
+            self._actual.cerrar()
+        logger.info("Cambiando a la cámara: %s", pendiente)
+        self._actual = FuenteResiliente(crear_fuente(pendiente), self.intervalo)
+        self.especificacion = pendiente
+        self.cambios += 1
+        self._cambiada_en = time.monotonic()
+
+    def leer(self) -> tuple[bool, np.ndarray | None, float]:
+        self._aplicar_pendiente()
+        if self._actual is None:
+            time.sleep(0.1)
+            return False, None, 0.0
+        return self._actual.leer()
+
+    @property
+    def conectada(self) -> bool:
+        return self._actual is not None and self._actual.conectada
+
+    @property
+    def estado(self) -> str:
+        """'conectada', 'conectando' (recién cambiada) o 'desconectada'."""
+        if self.conectada:
+            return "conectada"
+        if self._actual is None or time.monotonic() - self._cambiada_en < self.SEGUNDOS_CONECTANDO:
+            return "conectando"
+        return "desconectada"
+
+    @property
+    def nombre(self) -> str:
+        return self._actual.nombre if self._actual is not None else "sin cámara seleccionada"
+
+    def cerrar(self) -> None:
+        if self._actual is not None:
+            self._actual.cerrar()
+
+
+def especificacion_desde_config(config: dict, indice_webcam: int | str = 0) -> str | None:
+    """Traduce la cámara elegida en el Dashboard a una fuente de OpenCV."""
+    if config.get("fuente_camara") == "webcam":
+        return str(indice_webcam)
+    if config.get("fuente_camara") == "iphone":
+        return config.get("iphone_url") or None
+    return None

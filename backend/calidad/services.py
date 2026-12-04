@@ -23,10 +23,13 @@ from .models import (
     ClaseDefecto,
     ConfiguracionSistema,
     DecisionCorrectiva,
+    FuenteCamara,
     LoteTurno,
     MedidaCorrectiva,
+    NombreTurno,
     RegistroFilete,
     ResultadoFilete,
+    Rol,
     TipoAlerta,
     UsuarioRoles,
 )
@@ -100,9 +103,9 @@ def abrir_turno(usuario: UsuarioRoles, nombre_turno: str) -> LoteTurno:
     if LoteTurno.objects.activos().exists():
         raise ErrorNegocio("Ya existe un turno abierto. Ciérrelo antes de abrir otro.")
     nombre = (nombre_turno or "").strip()
-    if not nombre:
-        raise ErrorNegocio("Debe indicar el nombre del turno.")
-    turno = LoteTurno.objects.create(id_usuario=usuario, nombre_turno=nombre[:60])
+    if nombre not in NombreTurno.values:
+        raise ErrorNegocio("Seleccione el turno: Turno A o Turno B.")
+    turno = LoteTurno.objects.create(id_usuario=usuario, nombre_turno=nombre)
     auditoria.info("APERTURA_TURNO turno=%s usuario=%s", turno.id_turno, usuario.id_usuario)
     notificar_al_confirmar({"evento": "turno", "estado": "abierto", **resumen_turno(turno)})
     return turno
@@ -387,12 +390,64 @@ def ajustar_umbrales(
 
 
 def configuracion_publica(config: ConfiguracionSistema | None = None) -> dict:
+    """Configuración vigente. El motor de visión la recibe en cada acuse."""
     config = config or ConfiguracionSistema.actual()
     return {
         "umbral_confianza": config.umbral_confianza,
         "umbral_merma": config.umbral_merma,
         "min_filetes_merma": config.min_filetes_merma,
+        "fuente_camara": config.fuente_camara,
+        "iphone_url": config.iphone_direccion,
     }
+
+
+PUERTO_DROIDCAM = 4747
+
+
+def normalizar_direccion_iphone(direccion: str) -> str:
+    """Convierte '192.168.0.10' en 'http://192.168.0.10:4747/video' (DroidCam)."""
+    direccion = (direccion or "").strip()
+    if not direccion:
+        return ""
+    if "://" in direccion:
+        return direccion
+    if ":" not in direccion:
+        direccion = f"{direccion}:{PUERTO_DROIDCAM}"
+    return f"http://{direccion}/video"
+
+
+@transaction.atomic
+def cambiar_camara(usuario: UsuarioRoles, fuente: str, direccion_iphone: str = "") -> ConfiguracionSistema:
+    """Selecciona la cámara del motor de visión (webcam del computador o iPhone).
+
+    Disponible para todos los perfiles (también Operario): si la cámara del
+    iPhone falla en plena línea, el operario puede pasar a la webcam.
+    """
+    if not usuario.tiene_rol_minimo(Rol.OPERARIO):
+        raise PermissionError("La cuenta debe estar habilitada para cambiar la cámara.")
+    if fuente not in FuenteCamara.values:
+        raise ErrorNegocio("Cámara no válida.")
+    config = ConfiguracionSistema.objects.select_for_update().get(pk=ConfiguracionSistema.actual().pk)
+    url = normalizar_direccion_iphone(direccion_iphone)
+    if fuente == FuenteCamara.IPHONE:
+        url = url or config.iphone_direccion
+        if not url:
+            raise ErrorNegocio("Escriba la IP que muestra DroidCam en el iPhone.")
+    anterior = config.fuente_camara
+    config.fuente_camara = fuente
+    if url:
+        config.iphone_direccion = url[:200]
+    config.actualizado_por = usuario
+    config.save()
+    auditoria.info(
+        "CAMBIO_CAMARA anterior=%s nueva=%s direccion=%s usuario=%s",
+        anterior,
+        fuente,
+        config.iphone_direccion,
+        usuario.id_usuario,
+    )
+    notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(config)})
+    return config
 
 
 @transaction.atomic

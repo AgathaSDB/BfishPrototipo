@@ -3,19 +3,24 @@
 from django import forms
 from django.contrib.auth.password_validation import validate_password
 
-from .models import ConfiguracionSistema, DecisionCorrectiva, Rol, UsuarioRoles
+from .models import ConfiguracionSistema, DecisionCorrectiva, FuenteCamara, NombreTurno, Rol, UsuarioRoles
 
 
 class AperturaTurnoForm(forms.Form):
-    nombre_turno = forms.CharField(
-        label="Nombre del turno",
-        max_length=60,
-        widget=forms.TextInput(attrs={"placeholder": "Ej.: Turno Mañana"}),
+    nombre_turno = forms.ChoiceField(
+        label="Turno",
+        choices=NombreTurno.choices,
+        widget=forms.RadioSelect,
     )
     calibracion_verificada = forms.BooleanField(
         label="Confirmo la verificación óptica: cámara GigE limpia y campana LED operativa",
         required=True,
     )
+
+
+class CamaraForm(forms.Form):
+    fuente_camara = forms.ChoiceField(label="Cámara", choices=FuenteCamara.choices, widget=forms.RadioSelect)
+    iphone_direccion = forms.CharField(label="IP del iPhone (DroidCam)", max_length=200, required=False)
 
 
 class UmbralesForm(forms.ModelForm):

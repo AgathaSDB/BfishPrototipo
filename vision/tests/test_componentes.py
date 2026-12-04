@@ -109,3 +109,54 @@ def test_emisor_tcp_envia_json_por_linea_y_procesa_acuse():
     assert [m["tipo"] for m in recibidos] == ["estado", "inferencia"]
     assert all(m["token"] == "secreto" for m in recibidos)
     assert acuses[0]["config"]["umbral_confianza"] == 0.7
+
+
+# ----------------------------------------------------------- cambio de cámara
+def test_especificacion_desde_config():
+    from bfish_vision.fuentes import especificacion_desde_config
+
+    assert especificacion_desde_config({"fuente_camara": "webcam"}, 0) == "0"
+    assert especificacion_desde_config({"fuente_camara": "webcam"}, 2) == "2"
+    url = "http://192.168.0.10:4747/video"
+    assert especificacion_desde_config({"fuente_camara": "iphone", "iphone_url": url}) == url
+    assert especificacion_desde_config({"fuente_camara": "iphone", "iphone_url": ""}) is None
+    assert especificacion_desde_config({}) is None
+
+
+def test_fuente_conmutable_cambia_en_caliente(monkeypatch):
+    from bfish_vision import fuentes
+
+    creadas = []
+
+    class Falsa(FuenteVideo):
+        def __init__(self, nombre):
+            self.nombre = nombre
+            self.cerrada = False
+
+        def abrir(self):
+            return True
+
+        def leer(self):
+            return True, np.zeros((4, 4, 3), np.uint8), 1.0
+
+        def cerrar(self):
+            self.cerrada = True
+
+    def crear(especificacion, **_):
+        creadas.append(Falsa(especificacion))
+        return creadas[-1]
+
+    monkeypatch.setattr(fuentes, "crear_fuente", crear)
+    fuente = fuentes.FuenteConmutable()
+    assert fuente.leer()[0] is False and fuente.estado == "conectando"
+
+    assert fuente.solicitar("http://iphone/video") is True
+    assert fuente.solicitar("http://iphone/video") is False, "la misma cámara no se vuelve a abrir"
+    ok, _, _ = fuente.leer()
+    assert ok and fuente.estado == "conectada" and fuente.cambios == 1
+    assert fuente.nombre == "http://iphone/video"
+
+    assert fuente.solicitar("0") is True
+    ok, _, _ = fuente.leer()
+    assert ok and fuente.especificacion == "0" and fuente.cambios == 2
+    assert creadas[0].cerrada, "la cámara anterior se libera al cambiar"

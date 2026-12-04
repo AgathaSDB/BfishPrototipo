@@ -230,6 +230,21 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .resumen-banda .etiqueta { color: var(--texto-2); font-size: 0.88rem; margin-top: 6px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 
+.segmentado { display: flex; gap: 6px; padding: 4px; border-radius: var(--radio); background: #0f1b24; border: 1px solid var(--linea); }
+.segmentado label { flex: 1; text-align: center; padding: 9px 12px; border-radius: var(--radio-chico); cursor: pointer;
+  color: var(--texto-2); font-weight: 600; transition: background 0.15s, color 0.15s; }
+.segmentado label:hover { color: var(--texto); }
+.segmentado .btn-check:checked + label { background: var(--superficie-2); color: var(--texto); box-shadow: inset 0 0 0 1px #3a5266; }
+.segmentado .btn-check:focus-visible + label { outline: 2px solid var(--salmon); outline-offset: 2px; }
+fieldset legend.form-label { font-size: 1rem; float: none; }
+
+.camara { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; }
+.camara-titulo { font-weight: 600; margin-right: 4px; }
+.camara .segmentado { flex: 0 1 auto; }
+.camara .segmentado label { padding: 7px 14px; white-space: nowrap; }
+.camara-ip { flex: 1 1 220px; }
+.camara-ip[hidden] { display: none; }
+
 .rol { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.85rem; background: var(--superficie-2); color: var(--texto-2); }
 .rol--ADMINISTRADOR { color: var(--salmon); }
 .rol--SUPERVISOR { color: var(--texto); }
