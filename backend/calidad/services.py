@@ -651,9 +651,11 @@ def acumular_disponibilidad(
 
 def disponibilidad_pct(turno: LoteTurno, ahora: datetime | None = None) -> float | None:
     """Disponibilidad (%) = tiempo operativo de la estación / duración del turno × 100."""
-    try:
-        operativo = turno.disponibilidad.segundos_operativos
-    except DisponibilidadTurno.DoesNotExist:
+    # Consulta directa: la relación inversa puede estar en caché sin el registro.
+    operativo = (
+        DisponibilidadTurno.objects.filter(turno=turno).values_list("segundos_operativos", flat=True).first()
+    )
+    if operativo is None:
         return None
     fin = turno.fecha_cierre or ahora or timezone.now()
     duracion = (fin - turno.fecha_inicio).total_seconds()
