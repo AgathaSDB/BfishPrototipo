@@ -72,6 +72,7 @@ Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File
 | `PRUEBA_VIDEO.cmd` | Demo sin cámara, con `vision\videos\prueba_defectos.mp4` |
 | `DETENER_DEMO.cmd` | Detiene el backend y el motor de visión |
 | `ACTUALIZAR.cmd` | Descarga la última versión desde GitHub |
+| `REINICIAR_DATOS_DEMO.cmd` | Borra turnos, fotos y bitácoras de prueba y recrea usuarios e historial de ejemplo |
 | `ENTRENAR_MODELO.cmd` / `EVALUAR_MODELO.cmd` | Reentrena o evalúa YOLOv8 (resultados en `resultados_modelo\`) |
 
 ### Carpetas locales que no van a GitHub
