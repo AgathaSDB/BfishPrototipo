@@ -152,3 +152,27 @@ def test_modo_desconocido_se_rechaza():
 
     with pytest.raises(ValueError):
         AgregadorFiletes(ancho_frame=1000, modo="otro")
+
+
+def test_permanencia_conforme_al_salir_de_la_imagen():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_perdida=5)
+    pasos = [[filete(3, 300)]] * 10 + [[]] * 8
+    res = recorrer(ag, pasos)
+    assert [r.resultado for r in res] == ["Conforme"]
+    assert res[0].bbox == (300, 100, 400, 200)
+    assert 3 not in ag.tracks
+
+
+def test_permanencia_ignora_destellos_y_objetos_dudosos():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_perdida=5, frames_decision=40)
+    destello = [[filete(5, 300)]] * 3 + [[]] * 8
+    assert recorrer(ag, destello) == []
+    # Un rostro u otro objeto detectado como "filete" con baja confianza no se cuenta.
+    dudoso = [[filete(6, 300, conf=0.62)]] * 60 + [[]] * 8
+    assert recorrer(ag, dudoso) == []
+
+
+def test_permanencia_defecto_fugaz_no_descarta_al_salir():
+    ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_perdida=5)
+    pasos = [[filete(8, 300), defecto("hematoma", 340, 0.9)]] * 2 + [[filete(8, 300)]] * 10 + [[]] * 8
+    assert [r.resultado for r in recorrer(ag, pasos)] == ["Conforme"]

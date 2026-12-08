@@ -20,7 +20,7 @@ class AperturaTurnoForm(forms.Form):
 
 class CamaraForm(forms.Form):
     fuente_camara = forms.ChoiceField(label="Cámara", choices=FuenteCamara.choices, widget=forms.RadioSelect)
-    iphone_direccion = forms.CharField(label="IP del iPhone (DroidCam)", max_length=200, required=False)
+    telefono_direccion = forms.CharField(label="IP del teléfono (DroidCam)", max_length=200, required=False)
 
 
 class UmbralesForm(forms.ModelForm):

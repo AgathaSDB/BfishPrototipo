@@ -231,28 +231,28 @@ def test_turno_para_instante_respeta_intervalos(supervisor, config):
         ("", ""),
     ],
 )
-def test_normalizar_direccion_iphone(entrada, esperada):
-    assert services.normalizar_direccion_iphone(entrada) == esperada
+def test_normalizar_direccion_telefono(entrada, esperada):
+    assert services.normalizar_direccion_telefono(entrada) == esperada
 
 
-def test_supervisor_cambia_entre_iphone_y_webcam(supervisor, config):
-    services.cambiar_camara(supervisor, "iphone", "192.168.0.10")
+def test_supervisor_cambia_entre_telefono_y_webcam(supervisor, config):
+    services.cambiar_camara(supervisor, "telefono", "192.168.0.10")
     publica = services.configuracion_publica()
-    assert publica["fuente_camara"] == "iphone"
-    assert publica["iphone_url"] == "http://192.168.0.10:4747/video"
+    assert publica["fuente_camara"] == "telefono"
+    assert publica["telefono_url"] == "http://192.168.0.10:4747/video"
     services.cambiar_camara(supervisor, "webcam")
     publica = services.configuracion_publica()
     assert publica["fuente_camara"] == "webcam"
-    assert publica["iphone_url"] == "http://192.168.0.10:4747/video", (
+    assert publica["telefono_url"] == "http://192.168.0.10:4747/video", (
         "la IP se conserva para volver al iPhone"
     )
-    services.cambiar_camara(supervisor, "iphone")
-    assert services.configuracion_publica()["fuente_camara"] == "iphone"
+    services.cambiar_camara(supervisor, "telefono")
+    assert services.configuracion_publica()["fuente_camara"] == "telefono"
 
 
-def test_iphone_sin_direccion_es_rechazado(supervisor, config):
+def test_telefono_sin_direccion_es_rechazado(supervisor, config):
     with pytest.raises(services.ErrorNegocio):
-        services.cambiar_camara(supervisor, "iphone", "")
+        services.cambiar_camara(supervisor, "telefono", "")
 
 
 def test_operario_tambien_cambia_la_camara(operario, config):

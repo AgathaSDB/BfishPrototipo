@@ -6,10 +6,11 @@ filete que los contiene, y el resultado se emite UNA sola vez por track
 (evita conteos duplicados, criterio de la prueba de caja negra: error de
 conteo < 1 %). Hay dos modos de decisión:
 
-* ``permanencia`` (por defecto): el filete se decide cuando el defecto se
-  confirma en varios fotogramas (Defectuoso) o cuando el filete lleva el
-  tiempo mínimo a la vista sin defectos (Conforme). Sirve tanto para la cinta
-  como para la demo con el filete quieto frente a la cámara.
+* ``permanencia`` (por defecto): el filete es Defectuoso apenas el defecto se
+  confirma en varios fotogramas (alerta inmediata). Si no se confirma ningún
+  defecto, es Conforme cuando sale del campo visual o tras un tiempo máximo a
+  la vista. Sirve tanto para la cinta como para la demo con el filete quieto
+  frente a la cámara.
 * ``linea``: el filete se decide cuando su centro cruza una línea vertical
   imaginaria (cinta transportadora con avance continuo).
 """
@@ -38,8 +39,10 @@ class AgregadorFiletes:
         sentido: int = 1,
         emitir_perdidos: bool = False,
         modo: str = "linea",
-        frames_decision: int = 20,
+        frames_decision: int = 90,
         frames_confirmacion_defecto: int = 3,
+        frames_minimos_permanencia: int = 8,
+        confianza_minima_filete: float = 0.75,
     ) -> None:
         """
         :param posicion_linea: fracción del ancho donde se toma la decisión.
@@ -50,10 +53,14 @@ class AgregadorFiletes:
             pierden antes de cruzar la línea (riesgo de duplicar ante cambios
             de identificador; por defecto solo cuenta cruces de línea).
         :param modo: ``"linea"`` o ``"permanencia"`` (ver docstring del módulo).
-        :param frames_decision: modo permanencia, fotogramas a la vista sin
-            defecto para declarar el filete Conforme.
+        :param frames_decision: modo permanencia, fotogramas máximos a la vista
+            sin defecto confirmado antes de declarar el filete Conforme.
         :param frames_confirmacion_defecto: modo permanencia, fotogramas con
             un defecto sobre el umbral para declararlo Defectuoso.
+        :param frames_minimos_permanencia: modo permanencia, fotogramas mínimos
+            para contar un filete que sale de la imagen (descarta destellos).
+        :param confianza_minima_filete: modo permanencia, confianza media
+            mínima de la clase filete para contarlo (descarta objetos ajenos).
         """
         if modo not in ("linea", "permanencia"):
             raise ValueError(f"Modo de decisión desconocido: {modo}")
@@ -67,6 +74,8 @@ class AgregadorFiletes:
         self.modo = modo
         self.frames_decision = max(1, frames_decision)
         self.frames_confirmacion_defecto = max(1, frames_confirmacion_defecto)
+        self.frames_minimos_permanencia = max(1, frames_minimos_permanencia)
+        self.confianza_minima_filete = confianza_minima_filete
         self.tracks: dict[int, EstadoTrack] = {}
         self.emitidos = 0
 
@@ -80,18 +89,36 @@ class AgregadorFiletes:
             return previo < linea <= actual
         return previo > linea >= actual
 
+    def _es_filete_confiable(self, estado: EstadoTrack) -> bool:
+        return estado.confianza_filete >= self.confianza_minima_filete
+
+    def _defecto_confirmado(self, estado: EstadoTrack) -> bool:
+        if not estado.mejor_defecto or estado.mejor_confianza_defecto < self.umbral_confianza:
+            return False
+        if self.modo == "permanencia":
+            return estado.frames_con_defecto >= self.frames_confirmacion_defecto
+        return True
+
     def _decidir(self, estado: EstadoTrack, cx: float) -> bool:
         if self.modo == "linea":
             return self._cruzo_linea(estado.centro_x_previo, cx)
-        return (
-            estado.frames_con_defecto >= self.frames_confirmacion_defecto
-            or estado.frames_vistos >= self.frames_decision
-        )
+        if self._defecto_confirmado(estado):
+            return True
+        return estado.frames_vistos >= self.frames_decision and self._es_filete_confiable(estado)
+
+    def _emitir_al_salir(self, estado: EstadoTrack) -> bool:
+        """Decide si un filete que dejó de verse se cuenta igual."""
+        if self.modo == "permanencia":
+            return estado.frames_vistos >= self.frames_minimos_permanencia and self._es_filete_confiable(
+                estado
+            )
+        visto = estado.ultimo_frame - estado.primer_frame + 1
+        return self.emitir_perdidos and visto >= self.frames_minimos
 
     def _resultado(self, estado: EstadoTrack, ts_ms: float, bbox) -> FileteInspeccionado:
         estado.emitido = True
         self.emitidos += 1
-        if estado.mejor_defecto and estado.mejor_confianza_defecto >= self.umbral_confianza:
+        if self._defecto_confirmado(estado):
             return FileteInspeccionado(
                 id_filete=str(uuid.uuid4()),
                 track_id=estado.track_id,
@@ -142,13 +169,13 @@ class AgregadorFiletes:
                 decididos.append(self._resultado(estado, ts_ms, filete.bbox))
             estado.centro_x_previo = cx
             estado.ultimo_frame = indice_frame
+            estado.ultimo_bbox = filete.bbox
 
         # Tracks perdidos: se emiten si alcanzaron a observarse lo suficiente.
         for track_id in list(self.tracks):
             estado = self.tracks[track_id]
             if indice_frame - estado.ultimo_frame > self.frames_perdida:
-                visto = estado.ultimo_frame - estado.primer_frame + 1
-                if self.emitir_perdidos and not estado.emitido and visto >= self.frames_minimos:
-                    decididos.append(self._resultado(estado, ts_ms, (0.0, 0.0, 0.0, 0.0)))
+                if not estado.emitido and self._emitir_al_salir(estado):
+                    decididos.append(self._resultado(estado, ts_ms, estado.ultimo_bbox))
                 del self.tracks[track_id]
         return decididos

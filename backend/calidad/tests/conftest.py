@@ -12,6 +12,7 @@ CLAVE = "ClaveSegura#2026"
 @pytest.fixture(autouse=True)
 def _buffer_temporal(settings, tmp_path):
     settings.BFISH = {**settings.BFISH, "BUFFER_DIR": tmp_path / "buffer", "INGESTA_TOKEN": "tok"}
+    settings.MEDIA_ROOT = tmp_path / "media"
 
 
 @pytest.fixture

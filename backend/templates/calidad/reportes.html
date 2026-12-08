@@ -38,13 +38,14 @@
       <tbody>
         {% for t in turnos %}
         <tr>
-          <td>#{{ t.id_turno }}</td><td>{{ t.nombre_turno }}</td>
+          <td><a href="{% url 'detalle_turno' t.id_turno %}">#{{ t.id_turno }}</a></td><td>{{ t.nombre_turno }}</td>
           <td>{{ t.fecha_inicio|date:"d-m-Y H:i" }}</td><td>{{ t.fecha_cierre|date:"d-m-Y H:i"|default:"En curso" }}</td>
           <td>{{ t.id_usuario.username }}</td><td class="num">{{ t.n_total }}</td><td class="num">{{ t.n_defectuosos }}</td>
           <td class="num {% if t.tasa > 2 %}fuera{% endif %}">{{ t.tasa }} %</td>
           <td class="num">{{ t.n_hematoma }}</td><td class="num">{{ t.n_espina }}</td>
           <td class="num">{{ t.n_corte }}</td><td class="num">{{ t.n_descoloracion }}</td><td class="num">{{ t.n_alertas_merma }}</td>
-          <td><a href="{% url 'detalle_turno_csv' t.id_turno %}" title="Descargar la trazabilidad filete a filete">CSV</a></td>
+          <td class="text-nowrap"><a href="{% url 'detalle_turno' t.id_turno %}" title="Indicadores, evidencias y bitácora del turno">Ver</a> ·
+            <a href="{% url 'detalle_turno_csv' t.id_turno %}" title="Descargar la trazabilidad filete a filete">CSV</a></td>
         </tr>
         {% empty %}
         <tr><td colspan="14" class="texto-3">No hay turnos en este periodo. Cambie las fechas del filtro.</td></tr>

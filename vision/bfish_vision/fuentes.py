@@ -347,6 +347,6 @@ def especificacion_desde_config(config: dict, indice_webcam: int | str = 0) -> s
     """Traduce la cámara elegida en el Dashboard a una fuente de OpenCV."""
     if config.get("fuente_camara") == "webcam":
         return str(indice_webcam)
-    if config.get("fuente_camara") == "iphone":
-        return config.get("iphone_url") or None
+    if config.get("fuente_camara") in ("telefono", "iphone"):
+        return config.get("telefono_url") or config.get("iphone_url") or None
     return None

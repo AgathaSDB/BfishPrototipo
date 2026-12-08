@@ -232,11 +232,11 @@ def test_api_latencia(client, operario):
 def test_supervisor_cambia_la_camara_desde_el_dashboard(client, supervisor, config):
     ingresar(client, supervisor)
     r = client.post(
-        reverse("cambiar_camara"), {"fuente_camara": "iphone", "iphone_direccion": "192.168.0.10"}
+        reverse("cambiar_camara"), {"fuente_camara": "telefono", "telefono_direccion": "192.168.0.10"}
     )
     assert r.status_code == 302
-    assert services.configuracion_publica()["iphone_url"] == "http://192.168.0.10:4747/video"
-    client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "iphone_direccion": ""})
+    assert services.configuracion_publica()["telefono_url"] == "http://192.168.0.10:4747/video"
+    client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "telefono_direccion": ""})
     assert services.configuracion_publica()["fuente_camara"] == "webcam"
 
 
@@ -245,7 +245,7 @@ def test_operario_ve_y_cambia_la_camara(client, operario, config):
     html = client.get(reverse("dashboard")).content.decode()
     assert "Usar esta cámara" in html and "Webcam del computador" in html
     assert "Abrir turno" not in html, "el operario no gestiona turnos"
-    r = client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "iphone_direccion": ""})
+    r = client.post(reverse("cambiar_camara"), {"fuente_camara": "webcam", "telefono_direccion": ""})
     assert r.status_code == 302
     assert services.configuracion_publica()["fuente_camara"] == "webcam"
 

@@ -170,6 +170,12 @@ class ClaseDefecto(models.TextChoices):
     DESCOLORACION = "Descoloracion", "Descoloración o manchas de piel"
 
 
+def ruta_evidencia(instancia: "RegistroFilete", nombre: str) -> str:
+    """evidencias/AAAA/MM/DD/<id_filete>.jpg (fecha de captura local)."""
+    fecha = timezone.localtime(instancia.timestamp_captura)
+    return f"evidencias/{fecha:%Y/%m/%d}/{instancia.id_filete}.jpg"
+
+
 class RegistroFilete(models.Model):
     """Entidad Registro_Filete: resultado y metadatos de cada inferencia YOLOv8."""
 
@@ -184,6 +190,27 @@ class RegistroFilete(models.Model):
     resultado = models.CharField(max_length=20, choices=ResultadoFilete.choices)
     clase_defecto = models.CharField(max_length=30, choices=ClaseDefecto.choices, null=True, blank=True)
     confianza_yolo = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(1.0)])
+    # Evidencia y seguimiento del retiro (campos complementarios del prototipo).
+    evidencia = models.FileField(
+        upload_to=ruta_evidencia,
+        blank=True,
+        default="",
+        help_text="Fotograma del filete defectuoso con el defecto marcado (JPEG).",
+    )
+    latencia_ms = models.FloatField(
+        null=True, blank=True, help_text="KPI 2: captura en cámara hasta alerta en pantalla (ms)."
+    )
+    retirado_en = models.DateTimeField(null=True, blank=True)
+    retirado_por = models.ForeignKey(
+        "UsuarioRoles",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="filetes_retirados",
+    )
+    tiempo_reaccion_ms = models.FloatField(
+        null=True, blank=True, help_text="Desde la alerta visual hasta la confirmación del retiro (ms)."
+    )
 
     class Meta:
         db_table = "registro_filete"
@@ -208,6 +235,10 @@ class RegistroFilete(models.Model):
 
     def __str__(self) -> str:
         return f"{self.id_filete} {self.resultado}"
+
+    @property
+    def tiene_evidencia(self) -> bool:
+        return bool(self.evidencia)
 
 
 class TipoAlerta(models.TextChoices):
@@ -235,6 +266,15 @@ class Alerta(models.Model):
         db_column="id_usuario",
         related_name="alertas",
     )
+    id_filete = models.ForeignKey(
+        RegistroFilete,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="id_filete",
+        related_name="alertas",
+        help_text="Filete que originó la alerta de Defecto Unitario.",
+    )
     tipo_alerta = models.CharField(max_length=30, choices=TipoAlerta.choices)
     umbral_disparado = models.FloatField()
     timestamp_alerta = models.DateTimeField(default=timezone.now)
@@ -256,7 +296,7 @@ class Alerta(models.Model):
 
 
 class FuenteCamara(models.TextChoices):
-    IPHONE = "iphone", "Cámara del iPhone"
+    TELEFONO = "telefono", "Cámara del teléfono"
     WEBCAM = "webcam", "Webcam del computador"
 
 
@@ -280,14 +320,14 @@ class ConfiguracionSistema(models.Model):
     fuente_camara = models.CharField(
         max_length=10,
         choices=FuenteCamara.choices,
-        default=FuenteCamara.IPHONE,
+        default=FuenteCamara.TELEFONO,
         help_text="Cámara que usa el motor de visión.",
     )
-    iphone_direccion = models.CharField(
+    telefono_direccion = models.CharField(
         max_length=200,
         blank=True,
         default="",
-        help_text="Dirección del video de DroidCam, p. ej. http://192.168.0.10:4747/video",
+        help_text=("Dirección del video de DroidCam en el teléfono, p. ej. http://192.168.0.10:4747/video"),
     )
     actualizado_por = models.ForeignKey(UsuarioRoles, on_delete=models.SET_NULL, null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)

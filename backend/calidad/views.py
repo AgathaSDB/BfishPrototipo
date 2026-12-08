@@ -3,10 +3,11 @@
 import logging
 import time
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -20,7 +21,7 @@ from .forms import (
     UmbralesForm,
     UsuarioForm,
 )
-from .models import Alerta, ConfiguracionSistema, LoteTurno, TipoAlerta, UsuarioRoles
+from .models import Alerta, ConfiguracionSistema, LoteTurno, RegistroFilete, TipoAlerta, UsuarioRoles
 from .permisos import administrador_requerido, supervisor_requerido
 
 auditoria = logging.getLogger("bfish.auditoria")
@@ -45,6 +46,8 @@ def dashboard(request):
             "form_medida": MedidaCorrectivaForm(),
             "form_camara": CamaraForm(),
             "mermas_pendientes": pendientes,
+            "evidencias": services.defectuosos_turno(turno, limite=8),
+            "transito_ms": settings.BFISH["TRANSITO_MS"],
             # La pantalla de monitoreo permanece abierta durante el turno; las demás
             # páginas expiran por inactividad (SESION_INACTIVIDAD_SEGUNDOS).
             "monitoreo_continuo": True,
@@ -77,7 +80,7 @@ def cambiar_camara(request):
         return redirect("dashboard")
     try:
         config = services.cambiar_camara(
-            request.user, form.cleaned_data["fuente_camara"], form.cleaned_data["iphone_direccion"]
+            request.user, form.cleaned_data["fuente_camara"], form.cleaned_data["telefono_direccion"]
         )
     except services.ErrorNegocio as exc:
         messages.error(request, str(exc))
@@ -179,6 +182,48 @@ def reportes_view(request):
     if formato:
         auditoria.info("REPORTE formato=%s usuario=%s ms=%.0f", formato, request.user.id_usuario, duracion)
     return respuesta
+
+
+@login_required
+def evidencia(request, id_filete):
+    """Imagen del filete defectuoso. Requiere sesión (no es un archivo público)."""
+    filete = get_object_or_404(RegistroFilete, pk=id_filete)
+    if not filete.evidencia:
+        raise Http404("El filete no tiene evidencia.")
+    try:
+        archivo = filete.evidencia.open("rb")
+    except OSError as exc:
+        raise Http404("No se encontró el archivo de evidencia.") from exc
+    respuesta = FileResponse(archivo, content_type="image/jpeg")
+    respuesta["Cache-Control"] = "private, max-age=3600"
+    return respuesta
+
+
+@supervisor_requerido
+def detalle_turno(request, id_turno):
+    """Trazabilidad de un turno: indicadores, evidencias de defectos y bitácora."""
+    turno = get_object_or_404(LoteTurno.objects.select_related("id_usuario"), pk=id_turno)
+    defectuosos = (
+        turno.filetes.filter(resultado="Defectuoso")
+        .select_related("retirado_por")
+        .order_by("-timestamp_captura")[:300]
+    )
+    bitacora = (
+        turno.alertas.exclude(tipo_alerta=TipoAlerta.DEFECTO_UNITARIO)
+        .select_related("id_usuario", "medida_correctiva", "medida_correctiva__usuario")
+        .order_by("-timestamp_alerta")
+    )
+    return render(
+        request,
+        "calidad/turno_detalle.html",
+        {
+            "turno": turno,
+            "stats": services.estadisticas_turno(turno),
+            "indicadores": services.indicadores_turno(turno),
+            "defectuosos": defectuosos,
+            "bitacora": bitacora,
+        },
+    )
 
 
 @supervisor_requerido

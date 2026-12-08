@@ -25,9 +25,15 @@
         <span class="small">Verifique que la cámara esté conectada y que el motor de visión esté en ejecución.</span>
       </div>
       <div class="alerta-retiro d-none" id="panel-alerta" role="alert" aria-live="assertive">
-        <div class="titulo">Retirar pieza</div>
-        <div class="tiempo"><span class="cifra" id="alerta-tiempo">—</span><small>para el retiro</small></div>
-        <div class="detalle" id="alerta-detalle">—</div>
+        <button type="button" class="alerta-foto" id="alerta-foto" hidden aria-label="Ver la evidencia en grande">
+          <img id="alerta-evidencia" alt="Fotograma del filete con el defecto marcado">
+        </button>
+        <div class="alerta-texto">
+          <div class="titulo">Retirar pieza</div>
+          <div class="detalle" id="alerta-detalle">—</div>
+        </div>
+        <div class="tiempo"><span class="cifra" id="alerta-tiempo">—</span><small id="alerta-tiempo-texto">para el retiro</small></div>
+        <button type="button" class="btn btn-retiro" id="alerta-confirmar">Pieza retirada</button>
         <div class="progreso"><span id="alerta-barra"></span></div>
       </div>
     </div>
@@ -40,10 +46,10 @@
         <label for="camara-{{ valor }}">{{ etiqueta }}</label>
         {% endfor %}
       </div>
-      <div class="camara-ip" id="campo-iphone">
-        <label class="visually-hidden" for="id_iphone_direccion">IP del iPhone (DroidCam)</label>
-        <input class="form-control" id="id_iphone_direccion" name="iphone_direccion" placeholder="IP del iPhone, p. ej. 192.168.0.10"
-               value="{{ config.iphone_direccion }}" autocomplete="off" title="Puede escribir solo la IP; el puerto 4747 se completa solo.">
+      <div class="camara-ip" id="campo-telefono">
+        <label class="visually-hidden" for="id_telefono_direccion">IP del teléfono (DroidCam)</label>
+        <input class="form-control" id="id_telefono_direccion" name="telefono_direccion" placeholder="IP del teléfono, p. ej. 192.168.0.10"
+               value="{{ config.telefono_direccion }}" autocomplete="off" title="Puede escribir solo la IP que muestra DroidCam; el puerto 4747 se completa solo.">
       </div>
       <button class="btn btn-primary" type="submit">Usar esta cámara</button>
     </form>
@@ -78,6 +84,35 @@
   </section>
 </div>
 
+<section class="panel evidencias" aria-label="Evidencia de defectos del turno">
+  <div class="panel-cabeza">
+    <h2>Evidencia de defectos</h2>
+    <span class="small texto-3">Fotograma de cada pieza defectuosa, con el defecto marcado</span>
+  </div>
+  <ul class="galeria" id="galeria">
+    {% for f in evidencias %}
+    <li class="pieza{% if f.retirado_en %} pieza--retirada{% endif %}" data-id="{{ f.id_filete }}" data-ts="{{ f.timestamp_captura|date:'c' }}">
+      {% if f.evidencia %}
+      <button type="button" class="pieza-foto" data-src="{% url 'evidencia' f.id_filete %}" aria-label="Ver la evidencia en grande">
+        <img src="{% url 'evidencia' f.id_filete %}" alt="Filete con {{ f.get_clase_defecto_display|lower }}" loading="lazy">
+      </button>
+      {% else %}<div class="pieza-foto pieza-foto--vacia">Sin imagen</div>{% endif %}
+      <div class="pieza-datos">
+        <strong>{{ f.clase_defecto }}</strong> <span class="texto-2">{% widthratio f.confianza_yolo 1 100 %} %</span>
+        <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}</span>
+        <span class="estado-retiro">{% if f.retirado_en %}Retirada{% if f.tiempo_reaccion_ms %} en {{ f.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}<button type="button" class="btn-texto confirmar-retiro">Confirmar retiro</button>{% endif %}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="vacio mb-0{% if evidencias %} d-none{% endif %}" id="sin-evidencias">Las piezas defectuosas del turno aparecerán aquí con su fotograma.</p>
+</section>
+
+<dialog class="lupa" id="lupa" aria-label="Evidencia del defecto">
+  <img id="lupa-img" alt="Evidencia del defecto en tamaño completo">
+  <form method="dialog"><button class="btn btn-secundario" type="submit">Cerrar</button></form>
+</dialog>
+
 <div class="inferior">
   <section class="panel">
     <div class="panel-cabeza"><h2>Alertas recientes</h2><span class="small texto-3" id="contador-alertas"></span></div>
@@ -95,7 +130,7 @@
               onsubmit="return confirm('¿Cerrar el turno y consolidar las métricas?');">
           {% csrf_token %}
           <button class="btn btn-peligro" type="submit">Cerrar turno</button>
-          <a class="btn btn-secundario" href="{% url 'detalle_turno_csv' turno.id_turno %}">Descargar trazabilidad (CSV)</a>
+          <a class="btn btn-secundario" href="{% url 'detalle_turno' turno.id_turno %}">Ver trazabilidad del turno</a>
         </form>
       {% else %}
         <form method="post" action="{% url 'abrir_turno' %}">
@@ -150,22 +185,23 @@
     wsPath: "/ws/linea/",
     estadoUrl: "{% url 'api_estado' %}",
     latenciaUrl: "{% url 'api_latencia' %}",
+    retiroUrl: "{% url 'api_retiro' %}",
     pollingMs: {{ POLLING_MS }},
-    transitoMs: 3000,  // 1,5 m útiles a 0,5 m/s entre cámara y operario
+    transitoMs: {{ transito_ms }},  // 1,5 m útiles a 0,5 m/s entre cámara y operario
     esSupervisor: {{ user.es_supervisor|yesno:"true,false" }},
     csrf: "{{ csrf_token }}"
   };
 </script>
 <script src="{% static 'js/dashboard.js' %}"></script>
 <script>
-  // Muestra la IP del iPhone solo cuando esa cámara está seleccionada.
+  // Muestra la IP del teléfono solo cuando esa cámara está seleccionada.
   (function () {
     const form = document.getElementById("form-camara");
     if (!form) return;
-    const campo = document.getElementById("campo-iphone");
+    const campo = document.getElementById("campo-telefono");
     const actualizar = () => {
-      const iphone = form.querySelector('input[name="fuente_camara"]:checked')?.value === "iphone";
-      campo.hidden = !iphone;
+      const telefono = form.querySelector('input[name="fuente_camara"]:checked')?.value === "telefono";
+      campo.hidden = !telefono;
     };
     form.addEventListener("change", actualizar);
     actualizar();

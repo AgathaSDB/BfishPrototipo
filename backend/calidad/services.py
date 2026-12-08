@@ -7,6 +7,8 @@ de forma unitaria (pruebas de caja blanca, Tabla 16).
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import uuid
 from dataclasses import dataclass
@@ -14,8 +16,11 @@ from datetime import UTC, datetime
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count, F, Max, Q
+from django.db.models import Avg, Count, F, Max, Q
+from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
@@ -192,6 +197,29 @@ class Inferencia:
     clase_defecto: str | None
     confianza_yolo: float
     track_id: int | None
+    evidencia: bytes | None = None
+
+
+def decodificar_evidencia(valor) -> bytes | None:
+    """Imagen JPEG en base64 enviada por el motor. Si no es válida se ignora.
+
+    Una evidencia defectuosa no debe impedir registrar la inspección: el
+    resultado del filete es el dato crítico; la imagen es complementaria.
+    """
+    if not valor:
+        return None
+    try:
+        datos = base64.b64decode(str(valor), validate=True)
+    except (binascii.Error, ValueError):
+        logger.warning("Evidencia descartada: base64 inválido")
+        return None
+    if len(datos) > settings.BFISH["EVIDENCIA_MAX_BYTES"]:
+        logger.warning("Evidencia descartada: %s bytes supera el máximo", len(datos))
+        return None
+    if not datos.startswith(b"\xff\xd8"):
+        logger.warning("Evidencia descartada: no es una imagen JPEG")
+        return None
+    return datos
 
 
 def validar_inferencia(payload: dict) -> Inferencia:
@@ -223,6 +251,9 @@ def validar_inferencia(payload: dict) -> Inferencia:
         clase_defecto=clase,
         confianza_yolo=confianza,
         track_id=int(track) if track is not None else None,
+        evidencia=decodificar_evidencia(payload.get("evidencia_jpg"))
+        if resultado == ResultadoFilete.DEFECTUOSO
+        else None,
     )
 
 
@@ -255,8 +286,11 @@ def procesar_inferencia(payload: dict) -> dict:
 
     alerta_unitaria = None
     if inf.resultado == ResultadoFilete.DEFECTUOSO:
+        if inf.evidencia:
+            registro.evidencia.save(f"{registro.id_filete}.jpg", ContentFile(inf.evidencia), save=True)
         alerta_unitaria = Alerta.objects.create(
             id_turno=turno,
+            id_filete=registro,
             tipo_alerta=TipoAlerta.DEFECTO_UNITARIO,
             umbral_disparado=inf.confianza_yolo,
         )
@@ -273,6 +307,8 @@ def procesar_inferencia(payload: dict) -> dict:
         "confianza_yolo": round(inf.confianza_yolo, 3),
         "ts_captura_ms": inf.ts_captura_ms,
         "id_alerta": alerta_unitaria.id_alerta if alerta_unitaria else None,
+        "timestamp_captura": inf.timestamp_captura.isoformat(),
+        "evidencia_url": url_evidencia(registro),
         "stats": stats,
     }
     notificar_al_confirmar(evento)
@@ -316,9 +352,29 @@ def evaluar_merma(turno: LoteTurno, stats: dict | None = None) -> Alerta | None:
     return alerta
 
 
+def url_evidencia(filete: RegistroFilete | None) -> str | None:
+    if filete is None or not filete.evidencia:
+        return None
+    return reverse("evidencia", args=[filete.id_filete])
+
+
+def serializar_filete(filete: RegistroFilete) -> dict:
+    """Datos de un filete defectuoso para la galería de evidencias y la alerta."""
+    return {
+        "id_filete": str(filete.id_filete),
+        "resultado": filete.resultado,
+        "clase_defecto": filete.clase_defecto,
+        "confianza_yolo": round(filete.confianza_yolo, 3),
+        "timestamp_captura": filete.timestamp_captura.isoformat(),
+        "evidencia_url": url_evidencia(filete),
+        "retirado": filete.retirado_en is not None,
+        "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+    }
+
+
 def serializar_alerta(alerta: Alerta) -> dict:
     medida = getattr(alerta, "medida_correctiva", None)
-    return {
+    datos = {
         "id_alerta": alerta.id_alerta,
         "id_turno": alerta.id_turno_id,
         "tipo_alerta": alerta.tipo_alerta,
@@ -327,17 +383,62 @@ def serializar_alerta(alerta: Alerta) -> dict:
         "usuario": alerta.id_usuario.username if alerta.id_usuario else None,
         "gestionada": medida is not None,
     }
+    if alerta.id_filete_id:
+        datos["filete"] = serializar_filete(alerta.id_filete)
+    return datos
 
 
 def alertas_recientes(turno: LoteTurno | None, desde_id: int = 0, limite: int = 50) -> list:
     if turno is None:
         return []
     qs = (
-        turno.alertas.select_related("id_usuario", "medida_correctiva")
+        turno.alertas.select_related("id_usuario", "medida_correctiva", "id_filete")
         .filter(id_alerta__gt=desde_id)
         .order_by("-id_alerta")[:limite]
     )
     return [serializar_alerta(a) for a in qs]
+
+
+def defectuosos_turno(turno: LoteTurno | None, limite: int | None = 12):
+    """Filetes defectuosos más recientes del turno (galería de evidencias)."""
+    if turno is None:
+        return []
+    qs = turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO).order_by("-timestamp_captura")
+    return list(qs[:limite] if limite else qs)
+
+
+def indicadores_turno(turno: LoteTurno) -> dict:
+    """Indicadores de la prueba de aceptación (Tabla 16) y del KPI 2.
+
+    * Retiro efectivo: defectuosos con retiro confirmado / defectuosos (meta ≥ 90 %).
+    * Tiempo de reacción: alerta visual a confirmación del retiro (meta ≤ 2,0 s).
+    * Latencia: captura en cámara a alerta en pantalla (meta < 1,0 s).
+    """
+    defectuosos = turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO)
+    agregados = defectuosos.aggregate(
+        total=Count("id_filete"),
+        retirados=Count("id_filete", filter=Q(retirado_en__isnull=False)),
+        con_evidencia=Count("id_filete", filter=~Q(evidencia="")),
+        reaccion=Avg("tiempo_reaccion_ms"),
+    )
+    latencias = list(
+        turno.filetes.filter(latencia_ms__isnull=False)
+        .order_by("latencia_ms")
+        .values_list("latencia_ms", flat=True)
+    )
+    total = agregados["total"] or 0
+    p95 = latencias[min(len(latencias) - 1, int(round(0.95 * (len(latencias) - 1))))] if latencias else None
+    return {
+        "defectuosos": total,
+        "retirados": agregados["retirados"] or 0,
+        "con_evidencia": agregados["con_evidencia"] or 0,
+        "tasa_retiro": round((agregados["retirados"] or 0) * 100.0 / total, 1) if total else None,
+        "reaccion_promedio_s": round(agregados["reaccion"] / 1000, 2) if agregados["reaccion"] else None,
+        "latencia_promedio_ms": round(sum(latencias) / len(latencias)) if latencias else None,
+        "latencia_p95_ms": round(p95) if p95 is not None else None,
+        "mediciones_latencia": len(latencias),
+        "fallas_camara": turno.alertas.filter(tipo_alerta=TipoAlerta.FALLA_CAMARA).count(),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -397,14 +498,14 @@ def configuracion_publica(config: ConfiguracionSistema | None = None) -> dict:
         "umbral_merma": config.umbral_merma,
         "min_filetes_merma": config.min_filetes_merma,
         "fuente_camara": config.fuente_camara,
-        "iphone_url": config.iphone_direccion,
+        "telefono_url": config.telefono_direccion,
     }
 
 
 PUERTO_DROIDCAM = 4747
 
 
-def normalizar_direccion_iphone(direccion: str) -> str:
+def normalizar_direccion_telefono(direccion: str) -> str:
     """Convierte '192.168.0.10' en 'http://192.168.0.10:4747/video' (DroidCam)."""
     direccion = (direccion or "").strip()
     if not direccion:
@@ -417,33 +518,33 @@ def normalizar_direccion_iphone(direccion: str) -> str:
 
 
 @transaction.atomic
-def cambiar_camara(usuario: UsuarioRoles, fuente: str, direccion_iphone: str = "") -> ConfiguracionSistema:
-    """Selecciona la cámara del motor de visión (webcam del computador o iPhone).
+def cambiar_camara(usuario: UsuarioRoles, fuente: str, direccion_telefono: str = "") -> ConfiguracionSistema:
+    """Selecciona la cámara del motor de visión (webcam del computador o teléfono).
 
     Disponible para todos los perfiles (también Operario): si la cámara del
-    iPhone falla en plena línea, el operario puede pasar a la webcam.
+    teléfono falla en plena línea, el operario puede pasar a la webcam.
     """
     if not usuario.tiene_rol_minimo(Rol.OPERARIO):
         raise PermissionError("La cuenta debe estar habilitada para cambiar la cámara.")
     if fuente not in FuenteCamara.values:
         raise ErrorNegocio("Cámara no válida.")
     config = ConfiguracionSistema.objects.select_for_update().get(pk=ConfiguracionSistema.actual().pk)
-    url = normalizar_direccion_iphone(direccion_iphone)
-    if fuente == FuenteCamara.IPHONE:
-        url = url or config.iphone_direccion
+    url = normalizar_direccion_telefono(direccion_telefono)
+    if fuente == FuenteCamara.TELEFONO:
+        url = url or config.telefono_direccion
         if not url:
-            raise ErrorNegocio("Escriba la IP que muestra DroidCam en el iPhone.")
+            raise ErrorNegocio("Escriba la IP que muestra DroidCam en el teléfono.")
     anterior = config.fuente_camara
     config.fuente_camara = fuente
     if url:
-        config.iphone_direccion = url[:200]
+        config.telefono_direccion = url[:200]
     config.actualizado_por = usuario
     config.save()
     auditoria.info(
         "CAMBIO_CAMARA anterior=%s nueva=%s direccion=%s usuario=%s",
         anterior,
         fuente,
-        config.iphone_direccion,
+        config.telefono_direccion,
         usuario.id_usuario,
     )
     notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(config)})
@@ -506,8 +607,18 @@ def registrar_estado_motor(payload: dict) -> dict:
 
 
 def registrar_latencia(id_filete: str, ts_captura_ms: float, ts_render_ms: float) -> float:
-    """KPI 2: T_total = t_alerta_dashboard - t_captura_cámara (en ms)."""
+    """KPI 2: T_total = t_alerta_dashboard - t_captura_cámara (en ms).
+
+    Se guarda en el registro del filete (la primera pantalla que lo muestra)
+    y en logs/latencias.csv.
+    """
     latencia = float(ts_render_ms) - float(ts_captura_ms)
+    try:
+        RegistroFilete.objects.filter(pk=uuid.UUID(str(id_filete)), latencia_ms__isnull=True).update(
+            latencia_ms=round(latencia, 1)
+        )
+    except ValueError:
+        pass
     log_latencia.info(
         "%s,%s,%.0f,%.0f,%.1f",
         timezone.now().isoformat(),
@@ -521,3 +632,48 @@ def registrar_latencia(id_filete: str, ts_captura_ms: float, ts_render_ms: float
 
 def ultima_actividad(turno: LoteTurno) -> datetime | None:
     return turno.filetes.aggregate(m=Max("timestamp_captura"))["m"]
+
+
+TIEMPO_REACCION_MAX_MS = 10 * 60 * 1000
+
+
+@transaction.atomic
+def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) -> RegistroFilete:
+    """El operario confirma que retiró de la cinta la pieza defectuosa (Proceso 2, paso 4)."""
+    if not usuario.tiene_rol_minimo(Rol.OPERARIO):
+        raise PermissionError("La cuenta debe estar habilitada para confirmar retiros.")
+    try:
+        filete = RegistroFilete.objects.select_for_update().get(pk=uuid.UUID(str(id_filete)))
+    except (ValueError, RegistroFilete.DoesNotExist) as exc:
+        raise ErrorNegocio("La pieza indicada no existe.") from exc
+    if filete.resultado != ResultadoFilete.DEFECTUOSO:
+        raise ErrorNegocio("Solo se confirman retiros de piezas defectuosas.")
+    if filete.retirado_en is not None:
+        return filete
+    reaccion = None
+    if tiempo_reaccion_ms is not None:
+        try:
+            reaccion = float(tiempo_reaccion_ms)
+        except (TypeError, ValueError):
+            reaccion = None
+        if reaccion is not None and not 0 <= reaccion <= TIEMPO_REACCION_MAX_MS:
+            reaccion = None
+    filete.retirado_en = timezone.now()
+    filete.retirado_por = usuario
+    filete.tiempo_reaccion_ms = round(reaccion, 1) if reaccion is not None else None
+    filete.save(update_fields=["retirado_en", "retirado_por", "tiempo_reaccion_ms"])
+    auditoria.info(
+        "RETIRO_PIEZA filete=%s reaccion_ms=%s usuario=%s",
+        filete.id_filete,
+        filete.tiempo_reaccion_ms,
+        usuario.id_usuario,
+    )
+    notificar_al_confirmar(
+        {
+            "evento": "retiro",
+            "id_filete": str(filete.id_filete),
+            "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+            "usuario": usuario.username,
+        }
+    )
+    return filete

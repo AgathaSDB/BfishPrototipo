@@ -43,6 +43,11 @@ def turnos_en_rango(desde: date | None, hasta: date | None) -> QuerySet:
         "n_alertas_merma": Count(
             "alertas", filter=Q(alertas__tipo_alerta=TipoAlerta.MERMA_CRITICA), distinct=True
         ),
+        "n_retirados": Count(
+            "filetes",
+            filter=Q(filetes__resultado=ResultadoFilete.DEFECTUOSO, filetes__retirado_en__isnull=False),
+            distinct=True,
+        ),
     }
     anotaciones.update({col: _conteo_clase(clase) for clase, col in COLUMNAS_CLASE.items()})
     return qs.annotate(**anotaciones).order_by("-fecha_inicio")
@@ -62,6 +67,10 @@ def resumen_periodo(turnos) -> dict:
         "defectuosos": defectuosos,
         "tasa_merma": round(defectuosos * 100.0 / total, 2) if total else 0.0,
         "alertas_merma": sum(t.n_alertas_merma for t in turnos),
+        "retirados": sum(t.n_retirados for t in turnos),
+        "tasa_retiro": round(sum(t.n_retirados for t in turnos) * 100.0 / defectuosos, 1)
+        if defectuosos
+        else None,
         "por_clase": por_clase,
     }
 
@@ -84,6 +93,7 @@ ENCABEZADO_CSV = [
     "anomalia_corte",
     "descoloracion",
     "alertas_merma_critica",
+    "retiros_confirmados",
 ]
 
 
@@ -107,6 +117,7 @@ def generar_csv(turnos) -> str:
                 t.n_corte,
                 t.n_descoloracion,
                 t.n_alertas_merma,
+                t.n_retirados,
             ]
         )
     return salida.getvalue()
@@ -117,7 +128,18 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
     salida = io.StringIO()
     escritor = csv.writer(salida, delimiter=";")
     escritor.writerow(
-        ["id_filete", "id_turno", "timestamp_captura", "resultado", "clase_defecto", "confianza_yolo"]
+        [
+            "id_filete",
+            "id_turno",
+            "timestamp_captura",
+            "resultado",
+            "clase_defecto",
+            "confianza_yolo",
+            "evidencia",
+            "latencia_ms",
+            "retirado_en",
+            "tiempo_reaccion_ms",
+        ]
     )
     for f in turno.filetes.order_by("timestamp_captura").iterator(chunk_size=2000):
         escritor.writerow(
@@ -128,6 +150,10 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
                 f.resultado,
                 f.clase_defecto or "",
                 f"{f.confianza_yolo:.4f}",
+                f.evidencia.name if f.evidencia else "",
+                f"{f.latencia_ms:.0f}" if f.latencia_ms is not None else "",
+                timezone.localtime(f.retirado_en).isoformat(timespec="seconds") if f.retirado_en else "",
+                f"{f.tiempo_reaccion_ms:.0f}" if f.tiempo_reaccion_ms is not None else "",
             ]
         )
     return salida.getvalue()
@@ -166,7 +192,14 @@ def generar_pdf(turnos, desde: date | None, hasta: date | None, usuario: str) ->
             f"<b>Turnos:</b> {resumen['turnos']} &nbsp; <b>Filetes inspeccionados:</b> "
             f"{resumen['total']} &nbsp; <b>Defectuosos:</b> {resumen['defectuosos']} &nbsp; "
             f"<b>Tasa de merma:</b> {resumen['tasa_merma']:.2f}% (meta &lt; 2,0%) &nbsp; "
-            f"<b>Alertas de merma crítica:</b> {resumen['alertas_merma']}",
+            f"<b>Alertas de merma crítica:</b> {resumen['alertas_merma']} &nbsp; "
+            f"<b>Retiro confirmado de piezas defectuosas:</b> "
+            f"{resumen['retirados']} de {resumen['defectuosos']}"
+            + (
+                f" ({resumen['tasa_retiro']:.1f}%, meta 90% o más)"
+                if resumen["tasa_retiro"] is not None
+                else ""
+            ),
             estilos["Normal"],
         ),
         Spacer(1, 0.4 * cm),

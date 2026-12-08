@@ -138,6 +138,12 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
+# --- Evidencias de defectos (fotogramas JPEG) ---
+# No se publican como archivos estáticos: se sirven con una vista que exige
+# sesión iniciada (ISO/IEC 27001, A.5.15).
+MEDIA_ROOT = Path(os.environ.get("MEDIA_DIR", BASE_DIR / "media"))
+MEDIA_URL = "/media/"
+
 # --- Django REST Framework ---
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -172,6 +178,10 @@ BFISH = {
     # URL pública del streaming MJPEG generado por el motor de visión.
     "STREAM_URL": os.environ.get("STREAM_URL", "/stream/"),
     "LOG_DIR": Path(os.environ.get("LOG_DIR", BASE_DIR / "logs")),
+    # Tamaño máximo de cada imagen de evidencia recibida del motor (bytes).
+    "EVIDENCIA_MAX_BYTES": int(os.environ.get("EVIDENCIA_MAX_BYTES", "3000000")),
+    # Tránsito de la pieza entre la cámara y el operario (1,5 m a 0,5 m/s).
+    "TRANSITO_MS": int(os.environ.get("TRANSITO_MS", "3000")),
     # Intervalo de polling de respaldo si cae el WebSocket (ms).
     "POLLING_MS": int(os.environ.get("POLLING_MS", "1000")),
 }

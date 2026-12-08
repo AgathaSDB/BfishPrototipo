@@ -4,20 +4,20 @@
 
   Uso:
     powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
-    ... -Camara iphone -IphoneIp 192.168.0.10      # camara del iPhone (DroidCam)
+    ... -Camara telefono -TelefonoIp 192.168.0.10  # camara del telefono (DroidCam)
     ... -Camara webcam                             # webcam del computador
     ... -Fuente sintetica -Detector simulado       # cinta simulada, sin camara
     ... -Fuente C:\videos\cinta.mp4                # archivo de video
   Con -Fuente auto (por defecto) la camara se elige tambien desde el Dashboard
   (panel "Camara", disponible para operario y supervisor) y se puede cambiar sin reiniciar.
-  Doble clic: scripts\windows\DEMO_IPHONE.cmd o scripts\windows\DEMO_WEBCAM.cmd
+  Doble clic: scripts\windows\DEMO_TELEFONO.cmd o scripts\windows\DEMO_WEBCAM.cmd
     ... -ProbDefecto 0.1                           # mas defectos en la simulacion
     ... -Detector yolo -Pesos vision\modelos\best.pt   # cuando tengan el modelo entrenado
 #>
 param(
     [string]$Fuente = "auto",
-    [ValidateSet("", "iphone", "webcam")][string]$Camara = "",
-    [string]$IphoneIp = "",
+    [ValidateSet("", "telefono", "webcam", "iphone")][string]$Camara = "",
+    [Alias("IphoneIp")][string]$TelefonoIp = "",
     [ValidateSet("simulado", "yolo")][string]$Detector = "simulado",
     [string]$Pesos = "modelos\best.pt",
     [double]$ProbDefecto = 0.05,
@@ -46,7 +46,7 @@ Push-Location (Join-Path $Raiz "backend")
 & $VPy manage.py migrate --noinput | Out-Null
 if ($Camara -ne "") {
     $argsCamara = @("manage.py", "configurar_camara", "--fuente", $Camara)
-    if ($IphoneIp -ne "") { $argsCamara += @("--direccion", $IphoneIp) }
+    if ($TelefonoIp -ne "") { $argsCamara += @("--direccion", $TelefonoIp) }
     & $VPy @argsCamara
 }
 Pop-Location

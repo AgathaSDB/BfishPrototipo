@@ -16,7 +16,9 @@ urlpatterns = [
     path("turnos/abrir/", views.abrir_turno, name="abrir_turno"),
     path("camara/", views.cambiar_camara, name="cambiar_camara"),
     path("turnos/<int:id_turno>/cerrar/", views.cerrar_turno, name="cerrar_turno"),
+    path("turnos/<int:id_turno>/", views.detalle_turno, name="detalle_turno"),
     path("turnos/<int:id_turno>/filetes.csv", views.detalle_turno_csv, name="detalle_turno_csv"),
+    path("evidencias/<uuid:id_filete>.jpg", views.evidencia, name="evidencia"),
     path("alertas/<int:id_alerta>/medida/", views.registrar_medida, name="registrar_medida"),
     path("umbrales/", views.umbrales, name="umbrales"),
     path("reportes/", views.reportes_view, name="reportes"),
@@ -28,5 +30,6 @@ urlpatterns = [
     path("api/ingesta/", api.IngestaHTTPView.as_view(), name="api_ingesta"),
     path("api/estado/", api.EstadoLineaView.as_view(), name="api_estado"),
     path("api/latencia/", api.LatenciaView.as_view(), name="api_latencia"),
+    path("api/retiro/", api.RetiroView.as_view(), name="api_retiro"),
     path("api/sesion/", api.SesionView.as_view(), name="api_sesion"),
 ]

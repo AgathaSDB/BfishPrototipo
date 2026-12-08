@@ -47,6 +47,7 @@ class EstadoTrack:
     mejor_confianza_defecto: float = 0.0
     frames_vistos: int = 0
     frames_con_defecto: int = 0
+    ultimo_bbox: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
     emitido: bool = False
 
     def registrar_defecto(self, clase: str, confianza: float) -> None:
@@ -72,9 +73,11 @@ class FileteInspeccionado:
     clase_defecto: str | None
     confianza_yolo: float
     bbox: tuple[float, float, float, float]
+    # Fotograma JPEG en base64 con el defecto marcado (solo filetes defectuosos).
+    evidencia_jpg: str | None = field(default=None, repr=False)
 
     def a_payload(self) -> dict:
-        return {
+        payload = {
             "tipo": "inferencia",
             "id_filete": self.id_filete,
             "track_id": self.track_id,
@@ -84,3 +87,6 @@ class FileteInspeccionado:
             "confianza_yolo": round(self.confianza_yolo, 4),
             "bbox": [round(v, 1) for v in self.bbox],
         }
+        if self.evidencia_jpg:
+            payload["evidencia_jpg"] = self.evidencia_jpg
+        return payload

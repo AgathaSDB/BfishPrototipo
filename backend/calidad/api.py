@@ -93,3 +93,26 @@ class LatenciaView(APIView):
         except (KeyError, TypeError, ValueError):
             return Response({"error": "datos_invalidos"}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"latencia_ms": round(latencia, 1)})
+
+
+class RetiroView(APIView):
+    """El operario confirma el retiro de una pieza defectuosa (prueba UAT, Tabla 16)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            filete = services.registrar_retiro(
+                request.user, request.data.get("id_filete"), request.data.get("tiempo_reaccion_ms")
+            )
+        except services.ErrorNegocio as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except PermissionError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        return Response(
+            {
+                "id_filete": str(filete.id_filete),
+                "retirado_en": filete.retirado_en.isoformat(),
+                "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+            }
+        )

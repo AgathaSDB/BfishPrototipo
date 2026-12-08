@@ -16,9 +16,10 @@ import logging
 import os
 import signal
 import time
+from dataclasses import replace
 
 from .agregador import AgregadorFiletes
-from .anotador import anotar
+from .anotador import anotar, evidencia_base64
 from .emisor import EmisorHTTP, EmisorTCP
 from .fuentes import FuenteConmutable, especificacion_desde_config
 from .streaming import BufferFotograma, iniciar_en_hilo
@@ -71,8 +72,20 @@ def argumentos(argv=None) -> argparse.Namespace:
     p.add_argument(
         "--frames-decision",
         type=int,
-        default=int(e("VISION_FRAMES_DECISION", "30")),
-        help="Modo permanencia: fotogramas sin defecto para declarar Conforme",
+        default=int(e("VISION_FRAMES_DECISION", "90")),
+        help="Modo permanencia: fotogramas máximos a la vista sin defecto antes de declarar Conforme "
+        "(si el filete sale antes de la imagen, se decide al salir)",
+    )
+    p.add_argument(
+        "--confianza-filete",
+        type=float,
+        default=float(e("VISION_CONFIANZA_FILETE", "0.75")),
+        help="Modo permanencia: confianza media mínima de la clase filete para contar la pieza",
+    )
+    p.add_argument(
+        "--sin-evidencia",
+        action="store_true",
+        help="No enviar el fotograma de evidencia de los filetes defectuosos",
     )
     p.add_argument("--ver-linea", action="store_true", help="Dibujar la línea de decisión en el video")
     p.add_argument("--sentido", type=int, choices=[1, -1], default=int(e("VISION_SENTIDO", "1")))
@@ -172,6 +185,7 @@ def main(argv=None) -> int:
                     sentido=args.sentido,
                     modo=args.decision,
                     frames_decision=args.frames_decision,
+                    confianza_minima_filete=args.confianza_filete,
                 )
 
             t0 = time.perf_counter()
@@ -180,6 +194,14 @@ def main(argv=None) -> int:
             indice += 1
 
             for resultado in agregador.procesar(detecciones, indice, ts_ms):
+                if resultado.resultado == "Defectuoso" and not args.sin_evidencia:
+                    # Evidencia: el fotograma actual (antes del HUD) con la pieza marcada.
+                    resultado = replace(
+                        resultado,
+                        evidencia_jpg=evidencia_base64(
+                            frame, resultado, detecciones, agregador.umbral_confianza
+                        ),
+                    )
                 emisor.enviar(resultado.a_payload())
                 filetes += 1
                 defectuosos += resultado.resultado == "Defectuoso"

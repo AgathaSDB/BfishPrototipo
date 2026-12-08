@@ -5,6 +5,7 @@ import socket
 import threading
 import time
 
+import cv2
 import numpy as np
 
 from bfish_vision.agregador import AgregadorFiletes
@@ -118,8 +119,10 @@ def test_especificacion_desde_config():
     assert especificacion_desde_config({"fuente_camara": "webcam"}, 0) == "0"
     assert especificacion_desde_config({"fuente_camara": "webcam"}, 2) == "2"
     url = "http://192.168.0.10:4747/video"
+    assert especificacion_desde_config({"fuente_camara": "telefono", "telefono_url": url}) == url
+    assert especificacion_desde_config({"fuente_camara": "telefono", "telefono_url": ""}) is None
+    # Configuración enviada por versiones anteriores del backend.
     assert especificacion_desde_config({"fuente_camara": "iphone", "iphone_url": url}) == url
-    assert especificacion_desde_config({"fuente_camara": "iphone", "iphone_url": ""}) is None
     assert especificacion_desde_config({}) is None
 
 
@@ -150,13 +153,44 @@ def test_fuente_conmutable_cambia_en_caliente(monkeypatch):
     fuente = fuentes.FuenteConmutable()
     assert fuente.leer()[0] is False and fuente.estado == "conectando"
 
-    assert fuente.solicitar("http://iphone/video") is True
-    assert fuente.solicitar("http://iphone/video") is False, "la misma cámara no se vuelve a abrir"
+    assert fuente.solicitar("http://telefono/video") is True
+    assert fuente.solicitar("http://telefono/video") is False, "la misma cámara no se vuelve a abrir"
     ok, _, _ = fuente.leer()
     assert ok and fuente.estado == "conectada" and fuente.cambios == 1
-    assert fuente.nombre == "http://iphone/video"
+    assert fuente.nombre == "http://telefono/video"
 
     assert fuente.solicitar("0") is True
     ok, _, _ = fuente.leer()
     assert ok and fuente.especificacion == "0" and fuente.cambios == 2
     assert creadas[0].cerrada, "la cámara anterior se libera al cambiar"
+
+
+def test_evidencia_jpeg_del_filete_defectuoso():
+    import base64
+
+    from bfish_vision.anotador import evidencia_base64, generar_evidencia
+    from bfish_vision.modelos import Deteccion, FileteInspeccionado
+
+    frame = np.full((1080, 1920, 3), 90, np.uint8)
+    resultado = FileteInspeccionado(
+        id_filete="x",
+        track_id=4,
+        timestamp_captura_ms=1_765_000_000_000.0,
+        resultado="Defectuoso",
+        clase_defecto="Hematoma",
+        confianza_yolo=0.83,
+        bbox=(400.0, 300.0, 1400.0, 800.0),
+    )
+    detecciones = [Deteccion("hematoma", 0.83, (700.0, 500.0, 760.0, 560.0), None)]
+    jpg = generar_evidencia(frame, resultado, detecciones, 0.5)
+    assert jpg is not None and jpg[:2] == b"\xff\xd8"
+    imagen = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+    assert imagen.shape[1] == 960, "la evidencia se reduce a 960 px de ancho"
+    assert frame.max() == 90, "no modifica el fotograma original"
+    b64 = evidencia_base64(frame, resultado, detecciones, 0.5)
+    assert base64.b64decode(b64)[:2] == b"\xff\xd8"
+    from dataclasses import replace
+
+    payload = replace(resultado, evidencia_jpg=b64).a_payload()
+    assert payload["evidencia_jpg"] == b64
+    assert "evidencia_jpg" not in resultado.a_payload()

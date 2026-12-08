@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titulo %}Turno #{{ turno.id_turno }} · Bfish{% endblock %}
+{% block encabezado %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}{% endblock %}
+{% block bajada %}<p>Abierto el {{ turno.fecha_inicio|date:"d-m-Y H:i" }} por {{ turno.id_usuario.username }} ·
+  {% if turno.fecha_cierre %}cerrado el {{ turno.fecha_cierre|date:"d-m-Y H:i" }}{% else %}en curso{% endif %}</p>{% endblock %}
+{% block acciones %}
+  <a class="btn btn-secundario" href="{% url 'reportes' %}">Volver a reportes</a>
+  <a class="btn btn-primary" href="{% url 'detalle_turno_csv' turno.id_turno %}">Descargar trazabilidad (CSV)</a>
+{% endblock %}
+
+{% block contenido %}
+<section class="panel indicadores" aria-label="Indicadores del turno">
+  <div><div class="valor">{{ stats.total }}</div><div class="etiqueta">Filetes inspeccionados</div></div>
+  <div><div class="valor" style="color: var(--alerta)">{{ stats.defectuosos }}</div><div class="etiqueta">Defectuosos</div></div>
+  <div>
+    <div class="valor {% if stats.tasa_merma > stats.umbral_merma %}no-cumple{% else %}cumple{% endif %}">{{ stats.tasa_merma }} %</div>
+    <div class="etiqueta">Merma del turno</div><div class="meta">Umbral {{ stats.umbral_merma }} %</div>
+  </div>
+  <div>
+    <div class="valor {% if indicadores.tasa_retiro is not None %}{% if indicadores.tasa_retiro >= 90 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
+      {% if indicadores.tasa_retiro is not None %}{{ indicadores.tasa_retiro }} %{% else %}—{% endif %}</div>
+    <div class="etiqueta">Retiro confirmado ({{ indicadores.retirados }} de {{ indicadores.defectuosos }})</div><div class="meta">Meta ≥ 90 %</div>
+  </div>
+  <div>
+    <div class="valor {% if indicadores.reaccion_promedio_s is not None %}{% if indicadores.reaccion_promedio_s <= 2 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
+      {% if indicadores.reaccion_promedio_s is not None %}{{ indicadores.reaccion_promedio_s }} s{% else %}—{% endif %}</div>
+    <div class="etiqueta">Reacción promedio del operario</div><div class="meta">Meta ≤ 2,0 s</div>
+  </div>
+  <div>
+    <div class="valor {% if indicadores.latencia_p95_ms is not None %}{% if indicadores.latencia_p95_ms < 1000 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
+      {% if indicadores.latencia_p95_ms is not None %}{{ indicadores.latencia_p95_ms }} ms{% else %}—{% endif %}</div>
+    <div class="etiqueta">Latencia p95 captura → alerta ({{ indicadores.mediciones_latencia }} mediciones)</div><div class="meta">KPI 2: meta &lt; 1 000 ms</div>
+  </div>
+  <div>
+    <div class="valor">{{ indicadores.con_evidencia }}</div>
+    <div class="etiqueta">Defectos con imagen de evidencia</div>
+  </div>
+  <div>
+    <div class="valor {% if indicadores.fallas_camara %}no-cumple{% endif %}">{{ indicadores.fallas_camara }}</div>
+    <div class="etiqueta">Desconexiones de cámara</div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-cabeza"><h2>Evidencia de piezas defectuosas</h2><span class="small texto-3">{{ defectuosos|length }} más recientes</span></div>
+  {% if defectuosos %}
+  <ul class="galeria galeria--turno" id="galeria">
+    {% for f in defectuosos %}
+    <li class="pieza{% if f.retirado_en %} pieza--retirada{% endif %}">
+      {% if f.evidencia %}
+      <a class="pieza-foto" href="{% url 'evidencia' f.id_filete %}" target="_blank" rel="noopener" title="Abrir la imagen en tamaño completo">
+        <img src="{% url 'evidencia' f.id_filete %}" alt="Filete con {{ f.get_clase_defecto_display|lower }}" loading="lazy">
+      </a>
+      {% else %}<div class="pieza-foto pieza-foto--vacia">Sin imagen</div>{% endif %}
+      <div class="pieza-datos">
+        <strong>{{ f.clase_defecto }}</strong> <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}</span>
+        <span class="texto-2">Confianza {% widthratio f.confianza_yolo 1 100 %} %{% if f.latencia_ms %} · alerta en {{ f.latencia_ms|floatformat:0 }} ms{% endif %}</span>
+        <span class="estado-retiro">{% if f.retirado_en %}Retirada por {{ f.retirado_por.username|default:"—" }}{% if f.tiempo_reaccion_ms %} en {{ f.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}Retiro sin confirmar{% endif %}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="vacio mb-0">No se detectaron piezas defectuosas en este turno.</p>
+  {% endif %}
+</section>
+
+<section class="panel mt-3">
+  <div class="panel-cabeza"><h2>Bitácora de desviaciones y auditoría</h2></div>
+  <div class="table-responsive">
+    <table class="tabla">
+      <thead><tr><th>Hora</th><th>Evento</th><th class="num">Valor</th><th>Usuario</th><th>Medida correctiva</th></tr></thead>
+      <tbody>
+        {% for a in bitacora %}
+        <tr>
+          <td>{{ a.timestamp_alerta|date:"d-m H:i:s" }}</td>
+          <td>{{ a.get_tipo_alerta_display }}</td>
+          <td class="num">{% if a.tipo_alerta == "Merma Critica" %}{{ a.umbral_disparado }} %{% elif a.tipo_alerta == "Ajuste de Umbral" %}{{ a.umbral_disparado }}{% else %}—{% endif %}</td>
+          <td>{{ a.id_usuario.username|default:"Sistema" }}</td>
+          <td>{% if a.medida_correctiva %}{{ a.medida_correctiva.get_decision_display }}: {{ a.medida_correctiva.descripcion }}{% elif a.tipo_alerta == "Merma Critica" %}<span class="no-cumple">Pendiente</span>{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="texto-3">Sin desviaciones ni ajustes registrados en este turno.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
