@@ -460,3 +460,17 @@ fieldset legend.form-label { font-size: 1rem; float: none; }
 .modelo-cifras dt { color: var(--texto-2); font-weight: 500; font-size: 0.86rem; }
 .modelo-cifras dd { margin: 0; }
 .modelo-cifras .cifra { font-size: 2.2rem; line-height: 1.1; }
+
+/* Pantallas angostas (tablet vertical o teléfono del supervisor) */
+@media (max-width: 760px) {
+  .alerta-retiro { position: static; }
+  .visor { overflow: visible; }
+  .camara .segmentado { flex: 1 1 100%; }
+  .camara .segmentado label { white-space: normal; }
+  .camara .btn { flex: 1 1 100%; }
+  .chips-sistema { justify-content: flex-start; }
+  .cabecera { align-items: flex-start; }
+  .barras li { grid-template-columns: 110px minmax(0, 1fr) 2.5ch; }
+  .modelo-cifras { grid-template-columns: 1fr 1fr; }
+  .riel-usuario form { display: none; }
+}
