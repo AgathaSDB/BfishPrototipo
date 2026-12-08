@@ -168,7 +168,7 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .visor { position: relative; overflow: hidden; background: #000; border-radius: var(--radio);
   border: 1px solid var(--linea-suave); transition: box-shadow 0.2s, border-color 0.2s; }
 .visor img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
-.visor .sin-senal-texto { display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+.visor .sin-senal-texto { display: none; position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; align-items: center; justify-content: center;
   flex-direction: column; gap: 6px; color: var(--texto-2); text-align: center; padding: 24px; }
 .visor img.sin-senal { visibility: hidden; }
 .visor img.sin-senal + .sin-senal-texto { display: flex; }
