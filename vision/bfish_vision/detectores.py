@@ -81,7 +81,7 @@ class DetectorSimulado:
 
     Permite demostrar el sistema completo (tracking, alertas, merma, latencia)
     mientras el modelo YOLOv8 propio no esté entrenado. Los filetes se dibujan
-    sobre el fotograma real (p. ej., la cámara del iPhone) para la demo.
+    sobre el fotograma real (p. ej., la cámara del teléfono) para la demo.
     """
 
     nombre = "simulado"

@@ -44,8 +44,8 @@ python vision\entrenamiento\entrenar.py --data datasets\laksdata_yolo\data.yaml 
 python vision\entrenamiento\evaluar.py --pesos vision\modelos\best.pt `
        --data datasets\laksdata_yolo\data.yaml --split val --dispositivo cpu --salida evidencias\laksdata
 
-# 6. Probar el prototipo con el modelo y la cámara del iPhone (doble clic)
-scripts\windows\DEMO_IPHONE.cmd
+# 6. Probar el prototipo con el modelo y la cámara del teléfono (doble clic)
+scripts\windows\DEMO_TELEFONO.cmd
 ```
 
 ## Consideraciones para la tesis

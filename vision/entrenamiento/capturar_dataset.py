@@ -1,4 +1,4 @@
-"""Captura de imágenes para el dataset (p. ej., con la cámara del iPhone).
+"""Captura de imágenes para el dataset (p. ej., con la cámara del teléfono).
 
 Guarda un fotograma cada N segundos en una carpeta por sesión de grabación,
 lo que permite luego dividir train/valid/test por sesión y evitar data leakage.

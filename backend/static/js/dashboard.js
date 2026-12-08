@@ -298,7 +298,20 @@
     }
   }
 
+  let ultimoLatidoMotor = 0;
+  // Si el motor deja de enviar latidos (cada 2 s) se avisa en la franja de estado.
+  setInterval(() => {
+    if (!socket || socket.readyState !== WebSocket.OPEN || !ultimoLatidoMotor) return;
+    if (Date.now() - ultimoLatidoMotor > 8000) {
+      const cam = $("estado-camara");
+      cam.textContent = "Motor de visión sin respuesta";
+      cam.className = "chip chip--alerta";
+      $("estado-fps").textContent = "— FPS";
+    }
+  }, 2000);
+
   function actualizarMotor(ev) {
+    ultimoLatidoMotor = Date.now();
     const cam = $("estado-camara");
     const estados = {
       conectada: ["Cámara conectada", "chip--ok"],

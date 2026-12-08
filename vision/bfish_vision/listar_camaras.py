@@ -1,4 +1,4 @@
-"""Lista los índices de cámara disponibles (útil para encontrar el iPhone).
+"""Lista los índices de cámara disponibles (útil para encontrar el teléfono).
 
 Uso: python -m bfish_vision.listar_camaras
 """

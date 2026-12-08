@@ -1,8 +1,8 @@
 """Fuentes de video intercambiables con reconexión automática.
 
 * Basler GigE Vision (pypylon): cámara industrial definitiva de la planta.
-* OpenCV: webcam/índice de dispositivo (p. ej., iPhone con Continuity Camera),
-  URL de red (RTSP/MJPEG/HTTP desde una app de cámara en el iPhone) o archivo.
+* OpenCV: webcam/índice de dispositivo (p. ej., teléfono como cámara de continuidad en Mac),
+  URL de red (RTSP/MJPEG/HTTP desde una app de cámara en el teléfono) o archivo.
 * Sintética: cinta transportadora generada, para demostraciones sin cámara.
 """
 
@@ -41,7 +41,7 @@ class FuenteVideo(ABC):
 
 
 class FuenteOpenCV(FuenteVideo):
-    """Webcam, iPhone (Continuity Camera / app de streaming) o archivo de video."""
+    """Webcam, teléfono (cámara de continuidad o app de streaming) o archivo de video."""
 
     def __init__(
         self, origen: str, ancho: int | None = None, alto: int | None = None, repetir: bool = True
@@ -68,7 +68,7 @@ class FuenteOpenCV(FuenteVideo):
             api = cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY
             self.captura = cv2.VideoCapture(int(self.origen), api)
         elif "://" in self.origen:
-            # Tiempos de espera acotados: si el iPhone no responde, no se bloquea el motor.
+            # Tiempos de espera acotados: si el teléfono no responde, no se bloquea el motor.
             parametros = []
             for nombre in ("CAP_PROP_OPEN_TIMEOUT_MSEC", "CAP_PROP_READ_TIMEOUT_MSEC"):
                 if hasattr(cv2, nombre):
@@ -211,7 +211,7 @@ class FuenteSintetica(FuenteVideo):
 def crear_fuente(especificacion: str, **kwargs) -> FuenteVideo:
     """Fábrica de fuentes a partir de un texto de configuración.
 
-    Ejemplos: "0" (webcam/iPhone), "basler", "basler:192.168.10.2",
+    Ejemplos: "0" (webcam/teléfono), "basler", "basler:192.168.10.2",
     "http://192.168.1.20:4747/video", "rtsp://...", "videos/cinta.mp4", "sintetica".
     """
     if especificacion == "sintetica":
@@ -275,7 +275,7 @@ class FuenteResiliente:
 
 
 class FuenteConmutable:
-    """Fuente que se puede cambiar en caliente (p. ej., iPhone <-> webcam).
+    """Fuente que se puede cambiar en caliente (p. ej., teléfono <-> webcam).
 
     El cambio lo solicita otro hilo (el acuse del backend) y se aplica en el
     bucle de captura, para no cerrar la cámara mientras se está leyendo.

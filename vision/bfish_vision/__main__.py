@@ -4,7 +4,7 @@ Captura -> (OpenCV, memoria RAM) -> YOLOv8 + ByteTrack -> agregación por filete
 -> envío JSON al backend (TCP/HTTP) + streaming MJPEG anotado.
 
 Ejemplos:
-    python -m bfish_vision --fuente 0 --detector simulado          # iPhone/webcam
+    python -m bfish_vision --fuente 0 --detector simulado          # webcam/teléfono
     python -m bfish_vision --fuente sintetica --detector simulado  # sin cámara
     python -m bfish_vision --fuente basler:192.168.10.2 --detector yolo --pesos best.pt
 """

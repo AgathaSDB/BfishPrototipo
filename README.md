@@ -7,17 +7,17 @@ la trazabilidad en **PostgreSQL**, escala alertas de merma sobre **2 %** y las m
 
 Proyecto de Título TIHI84 — Pablo Sabat Núñez, Agatha Díaz, Benjamín Rebolledo.
 
-> **Estado:** prototipo funcional en etapa de desarrollo. Mientras no exista un modelo entrenado con
-> imágenes reales de filetes, el motor de visión funciona con un **detector simulado** que genera filetes
-> y defectos sintéticos sobre el video (de la cámara del iPhone o de una cinta generada). Cuando entrenen el
-> modelo, basta con cambiar `--detector simulado` por `--detector yolo --pesos modelos/best.pt`.
+> **Estado:** prototipo funcional para la defensa. El motor usa un modelo **YOLOv8n pre-entrenado con el
+> dataset público LaksData** (`vision/modelos/best.pt`, ver `docs/laksdata.md`) sobre la cámara del teléfono o
+> la webcam del computador. Sin modelo, funciona con un **detector simulado** que genera filetes y defectos
+> sintéticos. Guía paso a paso de la demostración: **`docs/demo_defensa.md`**.
 
 ---
 
 ## Arquitectura
 
 ```
- Cámara (iPhone hoy / Basler GigE IP67 en planta)
+ Cámara (teléfono o webcam hoy / Basler GigE IP67 en planta)
         │  frames en RAM
         ▼
  ┌──────────────── Motor de visión (vision/) ────────────────┐
@@ -36,10 +36,10 @@ Proyecto de Título TIHI84 — Pablo Sabat Núñez, Agatha Díaz, Benjamín Rebo
 
 | Capa (informe §3.7) | Implementación |
 |---|---|
-| Adquisición | `vision/bfish_vision/fuentes.py` — Basler (pypylon), webcam/iPhone, URL RTSP/HTTP, archivo, sintética. Reconexión cada 3 s. |
-| Procesamiento e inferencia | `detectores.py` (YOLOv8 + ByteTrack / simulado), `agregador.py` (una decisión por filete al cruzar la línea) |
+| Adquisición | `vision/bfish_vision/fuentes.py` — Basler (pypylon), webcam, teléfono (DroidCam por WiFi), URL RTSP/HTTP, archivo, sintética. Reconexión cada 3 s. Cambio de cámara en vivo desde el Dashboard. |
+| Procesamiento e inferencia | `detectores.py` (YOLOv8 + ByteTrack / simulado), `agregador.py` (una decisión por filete), `anotador.py` (video anotado e imagen de evidencia), `telemetria.py` (CSV de rendimiento) |
 | Lógica de negocio | `backend/calidad/services.py` (turnos, merma > 2 %, umbrales, medidas correctivas), `ingesta.py` (TCP/HTTP + buffer) |
-| Persistencia | `backend/calidad/models.py` — 4 entidades del Anexo 5 (24 atributos) + 2 tablas auxiliares |
+| Persistencia | `backend/calidad/models.py` — 4 entidades del Anexo 5 (24 atributos) + 4 tablas auxiliares |
 | Presentación | `backend/templates/`, `backend/static/js/dashboard.js` (WebSocket con respaldo de polling cada 1 s) |
 
 ---
@@ -58,12 +58,12 @@ virtual, instala las dependencias y prepara la base de datos con usuarios demo. 
 ```powershell
 cd $env:USERPROFILE\BfishPrototipo
 powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
-# con el iPhone por WiFi:  ... iniciar_demo.ps1 -Fuente http://IP-DEL-IPHONE:4747/video
+# o con doble clic: scripts\windows\DEMO_TELEFONO.cmd  /  scripts\windows\DEMO_WEBCAM.cmd
 ```
 
 Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File scripts\windows\instalar.ps1 -ConYolo`.
 
-## Opción A — Demo local sin Docker (recomendada para probar con el iPhone)
+## Opción A — Demo local sin Docker (recomendada para probar con el teléfono)
 
 Requisitos: Python 3.12 y Git. Usa SQLite y comunicación HTTP para no instalar PostgreSQL ni Redis.
 
@@ -95,21 +95,22 @@ python -m bfish_vision --fuente sintetica --detector simulado --transporte http
 Abra http://localhost:8000, ingrese como `supervisor`, **abra un turno** (marque la verificación óptica) y
 verá pasar los filetes con sus alertas de retiro.
 
-### Usar la cámara del iPhone
+### Usar la cámara del teléfono o la webcam
 
-* **Mac (Continuity Camera):** con el iPhone cerca y la misma cuenta de Apple, aparece como cámara.
-  Busque su índice y úselo como fuente:
+* **Desde el Dashboard (recomendado):** inicie el motor con `--fuente auto` y elija la cámara en el panel
+  «Cámara» bajo el video (operario y supervisor). Para el teléfono basta escribir la IP que muestra DroidCam
+  (el puerto 4747 se completa solo). El cambio se aplica en vivo, sin reiniciar.
+* **Por consola, teléfono por WiFi:** instale DroidCam en el teléfono y use la URL que muestra la app:
   ```bash
-  python -m bfish_vision.listar_camaras
-  python -m bfish_vision --fuente 1 --detector simulado --transporte http
+  python -m bfish_vision --fuente http://IP-DEL-TELEFONO:4747/video --detector yolo --transporte http
   ```
-* **Windows o Mac por WiFi:** instale en el iPhone una app que transmita la cámara por la red local
-  (por ejemplo, DroidCam) y use la URL que muestra la app:
-  ```bash
-  python -m bfish_vision --fuente http://IP-DEL-IPHONE:4747/video --detector simulado --transporte http
-  ```
+* **Mac (Continuity Camera):** el teléfono aparece como una cámara más; busque su índice con
+  `python -m bfish_vision.listar_camaras` y úselo como `--fuente 1`.
 
-Opciones útiles: `--prob-defecto 0.1` (más defectos en la demo), `--decision linea --linea 0.6` (decidir al cruzar una línea, para cinta; `--ver-linea` la dibuja), `--sentido -1` (cinta de derecha a izquierda), `--mostrar` (ventana local de OpenCV).
+Opciones útiles: `--prob-defecto 0.1` (más defectos en la demo), `--decision linea --linea 0.6` (decidir al
+cruzar una línea, para cinta; `--ver-linea` la dibuja), `--sentido -1` (cinta de derecha a izquierda),
+`--confianza-filete 0.75` (confianza mínima para contar una pieza), `--telemetria logs/telemetria.csv`
+(CSV por segundo para la prueba de estrés), `--mostrar` (ventana local de OpenCV).
 
 ---
 
@@ -128,7 +129,7 @@ Abra **https://localhost** (certificado autofirmado: acepte la advertencia del n
 | Escenario | Comando |
 |---|---|
 | Servidor de planta con GPU RTX 3070 | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile vision up -d` |
-| Backend en Docker + motor nativo con iPhone (Mac/Windows) | en `.env`: `VISION_UPSTREAM=host.docker.internal:8001`; luego `docker compose up -d` y `cd vision && python -m bfish_vision --fuente 1 --token <INGESTA_TOKEN>` |
+| Backend en Docker + motor nativo con teléfono o webcam (Mac/Windows) | en `.env`: `VISION_UPSTREAM=host.docker.internal:8001`; luego `docker compose up -d` y `cd vision && python -m bfish_vision --fuente 1 --token <INGESTA_TOKEN>` |
 | Cámara Basler en planta | `VISION_FUENTE=basler:192.168.10.2` y `pip install -r vision/requirements-basler.txt` |
 
 En Linux, si el motor corre nativo, use la IP del equipo en `VISION_UPSTREAM` (p. ej. `192.168.10.10:8001`).
@@ -159,8 +160,8 @@ Para arranque automático y respaldos nocturnos en Ubuntu Server 24.04, copie el
 
 | Rol | Puede |
 |---|---|
-| Operario | Ver streaming, alertas de retiro y estadísticas del turno |
-| Supervisor de Calidad | + abrir/cerrar turno, ajustar umbrales, registrar medidas correctivas, reportes PDF/CSV |
+| Operario | Ver streaming, alertas de retiro con su evidencia, confirmar el retiro de la pieza, estadísticas del turno, cambiar de cámara |
+| Supervisor de Calidad | + abrir/cerrar turno (Turno A o B), ajustar umbrales, registrar medidas correctivas, reportes PDF/CSV y trazabilidad por turno |
 | Administrador | + gestionar usuarios y perfiles, panel `/admin/` |
 
 Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras 15 min de inactividad
@@ -170,21 +171,34 @@ Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras
 
 ## Reglas de negocio implementadas
 
-* **Decisión por filete:** cada pieza se evalúa una sola vez, cuando su centro cruza la línea de decisión;
-  es *Defectuoso* si algún defecto asociado a su caja supera el umbral de confianza (por defecto 0,50).
-* **Alerta de Defecto Unitario:** por cada filete defectuoso → panel rojo «RETIRAR PIEZA» con cuenta regresiva
-  (3,0 s de tránsito − latencia medida).
+* **Decisión por filete (una sola vez por pieza, gracias a ByteTrack):** es *Defectuoso* apenas un defecto
+  sobre el umbral de confianza (por defecto 0,50) se confirma en 3 fotogramas dentro de su caja; si no, es
+  *Conforme* cuando sale de la imagen o tras ~6 s a la vista. Se descartan destellos (< 8 fotogramas) y objetos
+  con confianza media de filete < 0,75. Las detecciones bajo el umbral se dibujan como «posible …» y no cuentan.
+  Para una cinta real existe el modo `--decision linea` (cruce de una línea vertical).
+* **Alerta de Defecto Unitario:** por cada filete defectuoso → panel rojo «Retirar pieza» sobre el video, con
+  el fotograma de evidencia, la cuenta regresiva (3,0 s de tránsito − latencia medida) y el botón
+  «Pieza retirada», que registra el tiempo de reacción del operario. También se muestra si el WebSocket cae.
+* **Evidencia de defectos:** el motor envía un JPEG del filete con el defecto marcado; se guarda en
+  `media/evidencias/AAAA/MM/DD/<id_filete>.jpg`, se ve en la galería del Dashboard y en la trazabilidad del
+  turno, y solo se entrega con sesión iniciada.
 * **Alerta de Merma Crítica:** tasa del turno > umbral (2 %) después de un mínimo de 20 filetes. No se repite
   mientras no se registre la medida correctiva; tras ella se reevalúa cada 20 filetes nuevos.
 * **Resiliencia:** reconexión de cámara cada 3 s, buffer JSON en disco si PostgreSQL cae (se sincroniza
   automáticamente cada 10 s), *polling* HTTP cada 1 s si se cae el WebSocket, `restart: always` en Docker.
-* **KPI 2 (latencia):** el Dashboard mide `t_render − t_captura` por cada alerta y lo registra en `logs/latencias.csv`.
+* **KPI 2 (latencia):** el Dashboard mide `t_render − t_captura` por cada alerta; se guarda por filete y en
+  `logs/latencias.csv`, y la trazabilidad del turno muestra el promedio y el p95.
+* **KPI 3 (disponibilidad):** tiempo con la cámara conectada según los latidos del motor (cada 2 s) / duración
+  del turno.
+* **Prueba de aceptación (UAT):** tasa de retiro confirmado (meta ≥ 90 %) y reacción promedio (meta ≤ 2,0 s)
+  por turno, en la página de trazabilidad y en los reportes.
 
 ### Contrato JSON del motor de visión (`I_Ingesta_Inferencias`)
 
 ```json
 {"tipo": "inferencia", "token": "…", "id_filete": "uuid4", "timestamp_captura": 1764633600123.4,
- "resultado": "Defectuoso", "clase_defecto": "Hematoma", "confianza_yolo": 0.91, "track_id": 12}
+ "resultado": "Defectuoso", "clase_defecto": "Hematoma", "confianza_yolo": 0.91, "track_id": 12,
+ "evidencia_jpg": "<JPEG en base64, solo si es Defectuoso>"}
 ```
 Acuse: `{"ok": true, "resultado": {...}, "config": {"umbral_confianza": 0.5, ...}}`. Clases válidas:
 `Hematoma`, `Espina`, `Anomalia de corte`, `Descoloracion`.
@@ -203,14 +217,21 @@ cd .. && ruff check . && ruff format --check .   # PEP 8
 GitHub Actions (`.github/workflows/ci.yml`) ejecuta todo contra PostgreSQL 16 en cada *push* y exige
 cobertura ≥ 80 %.
 
-Respaldo/restauración cifrados: `scripts/respaldo_bd.sh` y `scripts/restaurar_bd.sh` (pg_dump + GPG AES-256).
+Respaldo/restauración cifrados: `scripts/respaldo_bd.sh` y `scripts/restaurar_bd.sh` (pg_dump + GPG AES-256,
+incluye las imágenes de evidencia).
 
 ---
 
 ## Diferencias respecto al informe (para documentar)
 
-* Se agregaron dos tablas auxiliares: `configuracion_sistema` (umbrales vigentes) y `medida_correctiva`
-  (acción registrada por el Supervisor, Proceso 3 del BPMN). Las 4 entidades del Anexo 5 se mantienen tal cual.
+* Se agregaron cuatro tablas auxiliares; las 4 entidades del Anexo 5 se mantienen tal cual:
+  `configuracion_sistema` (umbrales y cámara vigentes), `medida_correctiva` (acción del Supervisor, Proceso 3
+  del BPMN), `seguimiento_defecto` (evidencia, latencia y retiro de cada filete defectuoso) y
+  `disponibilidad_turno` (KPI 3).
+* La cámara del prototipo es un teléfono (DroidCam por WiFi) o la webcam del computador; en planta se usa la
+  Basler GigE IP67 (`--fuente basler:IP`).
+* El modelo se pre-entrenó con el dataset público LaksData más 150 imágenes con hematomas sintéticos; el KPI 1
+  debe medirse con imágenes propias de Bfish.
 * Se agregó **Redis** como capa de mensajería de Django Channels entre el proceso de ingesta TCP y el servidor web.
 * La merma que calcula el sistema es la **tasa de filetes descartados / filetes procesados** del turno; el KPI 4
   en kilogramos requiere el pesaje de la planta.
