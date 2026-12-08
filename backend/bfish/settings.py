@@ -180,6 +180,10 @@ BFISH = {
     "LOG_DIR": Path(os.environ.get("LOG_DIR", BASE_DIR / "logs")),
     # Tamaño máximo de cada imagen de evidencia recibida del motor (bytes).
     "EVIDENCIA_MAX_BYTES": int(os.environ.get("EVIDENCIA_MAX_BYTES", "3000000")),
+    # Resultado de la última evaluación del modelo (KPI 1), escrito por evaluar.py.
+    "METRICAS_MODELO": Path(
+        os.environ.get("METRICAS_MODELO", BASE_DIR.parent / "vision" / "modelos" / "metricas.json")
+    ),
     # Tránsito de la pieza entre la cámara y el operario (1,5 m a 0,5 m/s).
     "TRANSITO_MS": int(os.environ.get("TRANSITO_MS", "3000")),
     # Intervalo de polling de respaldo si cae el WebSocket (ms).

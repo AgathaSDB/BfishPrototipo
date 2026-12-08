@@ -1,0 +1,21 @@
+{% load l10n %}
+{% for t in tarjetas %}
+<article class="kpi kpi--{{ t.estado }}" data-clave="{{ t.clave }}">
+  <header class="kpi-cabeza">
+    <h3 data-campo="titulo">{{ t.titulo }}</h3>
+    <span class="kpi-sigla" data-campo="kpi">{{ t.kpi }}</span>
+  </header>
+  <p class="kpi-cifra"><span data-campo="valor">{{ t.valor }}</span><small data-campo="unidad">{{ t.unidad }}</small></p>
+  <div class="kpi-medidor" aria-hidden="true">
+    <span class="kpi-relleno" style="width: {{ t.barra|unlocalize }}%"></span>
+    <span class="kpi-marca" style="left: {{ t.marca|unlocalize }}%"></span>
+  </div>
+  <p class="kpi-meta" data-campo="meta">{{ t.meta }}</p>
+  <p class="kpi-estado">{% include "calidad/parciales/iconos_estado.html" %}<span data-campo="estado_texto">{{ t.estado_texto }}</span></p>
+  <p class="kpi-explicacion" data-campo="explicacion">{{ t.explicacion }}</p>
+  <details class="kpi-formula">
+    <summary>¿Cómo se calcula?</summary>
+    <p data-campo="formula">{{ t.formula }}</p>
+  </details>
+</article>
+{% endfor %}

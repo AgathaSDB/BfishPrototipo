@@ -6,7 +6,8 @@ Criterios de aceptación del informe:
 
 Ejemplo:
     python entrenamiento/evaluar.py --pesos modelos/best.pt --data ../datasets/bfish/data.yaml
-Genera: matriz de confusión y curvas P-R (Ultralytics) y evidencias/tiempos_inferencia.csv.
+Genera en --salida: matriz de confusión y curvas P-R (Ultralytics), tiempos_inferencia.csv y
+resumen_evaluacion.json. Con --metricas copia el resumen donde lo lee el Dashboard (KPI 1).
 """
 
 from __future__ import annotations
@@ -30,7 +31,8 @@ def main() -> int:
     p.add_argument("--split", default="test")
     p.add_argument("--dispositivo", default="0")
     p.add_argument("--imgsz", type=int, default=640)
-    p.add_argument("--salida", default="evidencias")
+    p.add_argument("--salida", default="resultados_modelo/evaluacion")
+    p.add_argument("--metricas", default="", help="Copia del resumen para el Dashboard (KPI 1)")
     args = p.parse_args()
 
     from ultralytics import YOLO
@@ -45,8 +47,9 @@ def main() -> int:
         imgsz=args.imgsz,
         device=args.dispositivo,
         plots=True,
-        project=str(salida),
-        name="validacion",
+        project=str(salida.resolve()),
+        name="graficos",
+        exist_ok=True,
     )
     map50 = float(metricas.box.map50)
     recall = float(metricas.box.mr)
@@ -87,11 +90,16 @@ def main() -> int:
         "inferencia_ms_media": round(statistics.mean(tiempos), 2),
         "inferencia_ms_p95": round(p95, 2),
         "imagenes": len(tiempos),
+        "conjunto": "validación" if args.split == "val" else "prueba" if args.split == "test" else args.split,
         "cumple_mAP": map50 > META_MAP,
         "cumple_recall": recall > META_RECALL,
         "cumple_inferencia": p95 <= META_INFERENCIA_MS,
     }
-    (salida / "resumen_evaluacion.json").write_text(json.dumps(resumen, indent=2), encoding="utf-8")
+    texto = json.dumps(resumen, indent=2, ensure_ascii=False)
+    (salida / "resumen_evaluacion.json").write_text(texto, encoding="utf-8")
+    if args.metricas:
+        Path(args.metricas).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.metricas).write_text(texto, encoding="utf-8")
     print(json.dumps(resumen, indent=2))
     return 0 if all(v for k, v in resumen.items() if k.startswith("cumple")) else 1
 

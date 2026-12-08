@@ -19,7 +19,7 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Avg, Count, F, Max, Q
+from django.db.models import Avg, Count, F, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -171,7 +171,7 @@ def estadisticas_turno(turno: LoteTurno) -> dict:
 
 def resumen_turno(turno: LoteTurno | None) -> dict:
     if turno is None:
-        return {"turno": None}
+        return {"turno": None, "panel": panel_turno(None)}
     return {
         "turno": {
             "id_turno": turno.id_turno,
@@ -181,7 +181,8 @@ def resumen_turno(turno: LoteTurno | None) -> dict:
             "responsable": turno.id_usuario.username,
             "activo": turno.activo,
         },
-        "stats": estadisticas_turno(turno),
+        "stats": (stats := estadisticas_turno(turno)),
+        "panel": panel_turno(turno, stats),
     }
 
 
@@ -314,6 +315,7 @@ def procesar_inferencia(payload: dict) -> dict:
         "timestamp_captura": inf.timestamp_captura.isoformat(),
         "evidencia_url": url_evidencia(seguimiento),
         "stats": stats,
+        "panel": panel_turno(turno, stats),
     }
     notificar_al_confirmar(evento)
     if alerta_merma:
@@ -684,10 +686,6 @@ def registrar_latencia(id_filete: str, ts_captura_ms: float, ts_render_ms: float
     return latencia
 
 
-def ultima_actividad(turno: LoteTurno) -> datetime | None:
-    return turno.filetes.aggregate(m=Max("timestamp_captura"))["m"]
-
-
 TIEMPO_REACCION_MAX_MS = 10 * 60 * 1000
 
 
@@ -729,6 +727,313 @@ def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) 
             "id_filete": str(filete.id_filete),
             "tiempo_reaccion_ms": seguimiento.tiempo_reaccion_ms,
             "usuario": usuario.username,
+            "panel": panel_turno(filete.id_turno),
         }
     )
     return seguimiento
+
+
+# ---------------------------------------------------------------------------
+# Panel didáctico de indicadores (Dashboard, trazabilidad y reportes)
+# ---------------------------------------------------------------------------
+
+CUMPLE, EN_RIESGO, NO_CUMPLE, SIN_DATOS = "cumple", "riesgo", "no_cumple", "sin_datos"
+ETIQUETA_ESTADO = {
+    CUMPLE: "Cumple la meta",
+    EN_RIESGO: "Cerca del límite",
+    NO_CUMPLE: "Fuera de la meta",
+    SIN_DATOS: "Aún sin datos",
+}
+
+
+def _num(valor: float, decimales: int = 1) -> str:
+    """Formato chileno: coma decimal y punto de miles."""
+    texto = f"{valor:,.{decimales}f}"
+    return texto.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
+def _plural(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def _tarjeta(clave, titulo, kpi, valor, unidad, meta, estado, barra, marca, explicacion, formula) -> dict:
+    return {
+        "clave": clave,
+        "titulo": titulo,
+        "kpi": kpi,
+        "valor": valor,
+        "unidad": unidad,
+        "meta": meta,
+        "estado": estado,
+        "estado_texto": ETIQUETA_ESTADO[estado],
+        # Posición (0-100) del relleno y de la marca de la meta en el medidor.
+        "barra": round(max(0.0, min(100.0, barra)), 1),
+        "marca": round(max(0.0, min(100.0, marca)), 1),
+        "explicacion": explicacion,
+        "formula": formula,
+    }
+
+
+def tarjeta_merma(stats: dict, min_filetes: int) -> dict:
+    total, defectuosos, tasa, umbral = (
+        stats["total"],
+        stats["defectuosos"],
+        stats["tasa_merma"],
+        stats["umbral_merma"],
+    )
+    escala = umbral * 2 or 1
+    if total == 0:
+        estado = SIN_DATOS
+        explicacion = "Todavía no se inspecciona ningún filete en este turno."
+    else:
+        de_cada_100 = _num(tasa, 1)
+        explicacion = (
+            f"De cada 100 filetes inspeccionados, {de_cada_100} se descartan por algún defecto. "
+            f"Si supera el {_num(umbral, 1)} %, el supervisor debe revisar la fileteadora."
+        )
+        if tasa > umbral:
+            estado = NO_CUMPLE if total >= min_filetes else EN_RIESGO
+        elif tasa > umbral * 0.75:
+            estado = EN_RIESGO
+        else:
+            estado = CUMPLE
+        if total < min_filetes:
+            explicacion += f" La alerta se activa desde los {min_filetes} filetes (van {total})."
+    return _tarjeta(
+        "merma",
+        "Merma del turno",
+        "KPI 4",
+        _num(tasa, 1) if total else "—",
+        "%",
+        f"Meta: bajo {_num(umbral, 1)} %",
+        estado,
+        tasa / escala * 100,
+        50,
+        explicacion,
+        f"Defectuosos ÷ inspeccionados × 100 = {defectuosos} ÷ {total} × 100",
+    )
+
+
+def tarjeta_latencia(ind: dict) -> dict:
+    p95, n = ind["latencia_p95_ms"], ind["mediciones_latencia"]
+    if p95 is None:
+        estado, valor = SIN_DATOS, "—"
+        explicacion = "Se mide cuando aparece la primera alerta de defecto en una pantalla."
+    else:
+        estado = CUMPLE if p95 < 1000 else EN_RIESGO if p95 < 2000 else NO_CUMPLE
+        valor = _num(p95 / 1000, 2)
+        margen = max(0.0, 3.0 - p95 / 1000)
+        explicacion = (
+            f"La alerta aparece {valor} s después de que la cámara capta la pieza "
+            f"(en 95 de cada 100 casos). Al operario le quedan {_num(margen, 1)} s de los 3 s de tránsito."
+        )
+    return _tarjeta(
+        "latencia",
+        "Rapidez de la alerta",
+        "KPI 2",
+        valor,
+        "s",
+        "Meta: menos de 1 s",
+        estado,
+        (p95 or 0) / 2000 * 100,
+        50,
+        explicacion,
+        f"Hora en pantalla − hora de captura (percentil 95 de {_plural(n, 'medición', 'mediciones')})",
+    )
+
+
+def tarjeta_retiro(ind: dict) -> dict:
+    total, retirados, tasa, reaccion = (
+        ind["defectuosos"],
+        ind["retirados"],
+        ind["tasa_retiro"],
+        ind["reaccion_promedio_s"],
+    )
+    if not total:
+        estado, valor = SIN_DATOS, "—"
+        explicacion = "Cuando se detecte una pieza defectuosa, el operario confirma su retiro en la alerta."
+    else:
+        valor = _num(tasa, 0)
+        if tasa >= 90 and (reaccion is None or reaccion <= 2):
+            estado = CUMPLE
+        elif tasa >= 70:
+            estado = EN_RIESGO
+        else:
+            estado = NO_CUMPLE
+        piezas = _plural(total, "pieza defectuosa", "piezas defectuosas")
+        explicacion = f"Se confirmó el retiro de {retirados} de {piezas}"
+        explicacion += (
+            f", en {_num(reaccion, 1)} s en promedio desde la alerta." if reaccion is not None else "."
+        )
+    return _tarjeta(
+        "retiro",
+        "Piezas defectuosas retiradas",
+        "Prueba UAT",
+        valor,
+        "%",
+        "Meta: 90 % o más, en 2 s",
+        estado,
+        tasa or 0,
+        90,
+        explicacion,
+        f"Retiros confirmados ÷ piezas defectuosas × 100 = {retirados} ÷ {total} × 100",
+    )
+
+
+def tarjeta_disponibilidad(ind: dict) -> dict:
+    pct, fallas = ind["disponibilidad_pct"], ind["fallas_camara"]
+    if pct is None:
+        estado, valor = SIN_DATOS, "—"
+        explicacion = (
+            "Se calcula con las señales que envía el motor de visión cada 2 s mientras hay un turno abierto."
+        )
+    else:
+        estado = CUMPLE if pct >= 98.5 else EN_RIESGO if pct >= 95 else NO_CUMPLE
+        valor = _num(pct, 1)
+        explicacion = (
+            f"La cámara y el motor de visión estuvieron operativos el {valor} % del tiempo del turno"
+            f" ({_plural(fallas, 'desconexión', 'desconexiones')} de cámara)."
+        )
+    return _tarjeta(
+        "disponibilidad",
+        "Disponibilidad de la estación",
+        "KPI 3",
+        valor,
+        "%",
+        "Meta: 98,5 % o más",
+        estado,
+        # Escala 90-100 % para que las diferencias pequeñas se vean.
+        ((pct or 90) - 90) * 10,
+        85,
+        explicacion,
+        "Tiempo con cámara conectada ÷ duración del turno × 100",
+    )
+
+
+def tarjeta_plantilla() -> dict:
+    """Tarjeta vacía que el Dashboard clona cuando llega un indicador nuevo."""
+    return _tarjeta("", "", "", "—", "", "", SIN_DATOS, 0, 0, "", "")
+
+
+def estado_linea(turno: LoteTurno | None, stats: dict | None, tarjetas: list[dict]) -> dict:
+    """Titular de la franja de estado: lo primero que lee el operario."""
+    if turno is None:
+        return {
+            "nivel": "neutro",
+            "titulo": "Línea detenida",
+            "detalle": (
+                "No hay un turno abierto: el sistema no registra filetes hasta que el supervisor abra uno."
+            ),
+        }
+    merma = next(t for t in tarjetas if t["clave"] == "merma")
+    pendientes = turno.alertas.filter(
+        tipo_alerta=TipoAlerta.MERMA_CRITICA, medida_correctiva__isnull=True
+    ).exists()
+    total = stats["total"]
+    inspeccionados = _plural(total, "filete inspeccionado", "filetes inspeccionados")
+    resumen = f"{inspeccionados}, {stats['defectuosos']} con defectos."
+    if pendientes or merma["estado"] == NO_CUMPLE:
+        return {
+            "nivel": "alerta",
+            "titulo": "Merma crítica",
+            "detalle": (
+                f"La merma llegó a {merma['valor']} % y supera la meta. Revise la fileteadora. {resumen}"
+            ),
+        }
+    if merma["estado"] == EN_RIESGO:
+        return {
+            "nivel": "aviso",
+            "titulo": "Merma cerca del límite",
+            "detalle": f"La merma va en {merma['valor']} %. {resumen}",
+        }
+    if total == 0:
+        return {
+            "nivel": "ok",
+            "titulo": "Línea lista",
+            "detalle": "Turno abierto. Esperando el primer filete frente a la cámara.",
+        }
+    return {
+        "nivel": "ok",
+        "titulo": "Línea en control",
+        "detalle": f"La merma va en {merma['valor']} %, dentro de la meta. {resumen}",
+    }
+
+
+def panel_turno(turno: LoteTurno | None, stats: dict | None = None) -> dict:
+    """Estado de la línea y tarjetas de indicadores explicadas en lenguaje simple."""
+    if turno is None:
+        return {"estado": estado_linea(None, None, []), "tarjetas": []}
+    stats = stats or estadisticas_turno(turno)
+    ind = indicadores_turno(turno)
+    config = ConfiguracionSistema.actual()
+    tarjetas = [
+        tarjeta_merma(stats, config.min_filetes_merma),
+        tarjeta_latencia(ind),
+        tarjeta_retiro(ind),
+        tarjeta_disponibilidad(ind),
+    ]
+    return {"estado": estado_linea(turno, stats, tarjetas), "tarjetas": tarjetas}
+
+
+ETIQUETA_DEFECTO = {
+    ClaseDefecto.HEMATOMA: "Hematoma",
+    ClaseDefecto.ESPINA: "Espina o agalla",
+    ClaseDefecto.CORTE: "Anomalía de corte",
+    ClaseDefecto.DESCOLORACION: "Descoloración",
+}
+
+
+def defectos_por_tipo(por_clase: dict) -> list[dict]:
+    """Defectos ordenados de mayor a menor (barras horizontales de un solo color)."""
+    maximo = max(por_clase.values(), default=0) or 1
+    filas = [
+        {
+            "clase": clase,
+            "etiqueta": ETIQUETA_DEFECTO.get(clase, clase),
+            "n": n,
+            "ancho": round(n * 100 / maximo, 1),
+        }
+        for clase, n in por_clase.items()
+    ]
+    return sorted(filas, key=lambda f: (-f["n"], f["etiqueta"]))
+
+
+def serie_merma(turno: LoteTurno, puntos: int = 120) -> list[dict]:
+    """Merma acumulada a lo largo del turno (para el gráfico de evolución)."""
+    resultados = list(
+        turno.filetes.order_by("timestamp_captura").values_list("timestamp_captura", "resultado")
+    )
+    if not resultados:
+        return []
+    paso = max(1, len(resultados) // puntos)
+    serie, defectuosos = [], 0
+    for i, (instante, resultado) in enumerate(resultados, start=1):
+        defectuosos += resultado == ResultadoFilete.DEFECTUOSO
+        if i % paso == 0 or i == len(resultados):
+            serie.append(
+                {
+                    "n": i,
+                    "hora": timezone.localtime(instante).strftime("%H:%M:%S"),
+                    "tasa": round(defectuosos * 100.0 / i, 2),
+                }
+            )
+    return serie
+
+
+def metricas_modelo() -> dict | None:
+    """KPI 1: resultado de la última evaluación del modelo (vision/modelos/metricas.json)."""
+    ruta = settings.BFISH["METRICAS_MODELO"]
+    try:
+        import json
+
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        return {
+            "map50": round(float(datos["mAP50"]) * 100, 1),
+            "recall": round(float(datos["recall"]) * 100, 1),
+            "precision": round(float(datos.get("precision", 0)) * 100, 1),
+            "inferencia_ms": round(float(datos.get("inferencia_ms_p95", 0)), 1),
+            "imagenes": int(datos.get("imagenes", 0)),
+            "conjunto": datos.get("conjunto", "validación"),
+        }
+    except (OSError, ValueError, KeyError, TypeError):
+        return None

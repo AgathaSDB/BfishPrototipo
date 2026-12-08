@@ -1,0 +1,21 @@
+<section class="estado-linea estado-linea--{{ panel.estado.nivel }}" id="estado-linea" aria-live="polite">
+  <div class="estado-icono" aria-hidden="true">
+    <svg class="ico ico--ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/></svg>
+    <svg class="ico ico--aviso" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.2M12 17.2v.1"/></svg>
+    <svg class="ico ico--alerta" viewBox="0 0 24 24"><path d="M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3z"/><path d="M12 7.5v5.5M12 16.3v.1"/></svg>
+    <svg class="ico ico--neutro" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5v7M14.5 8.5v7"/></svg>
+  </div>
+  <div class="estado-texto">
+    <p class="estado-titulo" id="estado-titulo">{{ panel.estado.titulo }}</p>
+    <p class="estado-detalle" id="estado-detalle">{{ panel.estado.detalle }}</p>
+  </div>
+  {% if mostrar_turno %}
+  <div class="estado-turno" id="estado-turno"{% if turno %} data-inicio="{{ turno.fecha_inicio|date:'c' }}"{% endif %}>
+    {% if turno %}
+      <strong>{{ turno.nombre_turno }}</strong>
+      <span>Abierto a las {{ turno.fecha_inicio|date:"H:i" }} por {{ turno.id_usuario.username }}</span>
+      <span class="estado-duracion" id="estado-duracion"></span>
+    {% else %}<strong>Sin turno</strong>{% endif %}
+  </div>
+  {% endif %}
+</section>

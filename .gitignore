@@ -26,8 +26,8 @@ vision/modelos/*
 !vision/modelos/.gitkeep
 vision/videos/*
 !vision/videos/.gitkeep
-vision/runs/
-vision/evidencias/
+resultados_modelo/
+runs/
 datasets/
 *.pt
 *.onnx

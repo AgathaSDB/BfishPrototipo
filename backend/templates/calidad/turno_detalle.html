@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static l10n %}
 {% block titulo %}Turno #{{ turno.id_turno }} · Bfish{% endblock %}
 {% block encabezado %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}{% endblock %}
 {% block bajada %}<p>Abierto el {{ turno.fecha_inicio|date:"d-m-Y H:i" }} por {{ turno.id_usuario.username }} ·
@@ -9,43 +10,40 @@
 {% endblock %}
 
 {% block contenido %}
-<section class="panel indicadores" aria-label="Indicadores del turno">
-  <div><div class="valor">{{ stats.total }}</div><div class="etiqueta">Filetes inspeccionados</div></div>
-  <div><div class="valor" style="color: var(--alerta)">{{ stats.defectuosos }}</div><div class="etiqueta">Defectuosos</div></div>
-  <div>
-    <div class="valor {% if stats.tasa_merma > stats.umbral_merma %}no-cumple{% else %}cumple{% endif %}">{{ stats.tasa_merma }} %</div>
-    <div class="etiqueta">Merma del turno</div><div class="meta">Umbral {{ stats.umbral_merma }} %</div>
+{% include "calidad/parciales/estado_linea.html" with mostrar_turno=False %}
+
+<section aria-labelledby="titulo-indicadores">
+  <div class="seccion-cabeza">
+    <h2 id="titulo-indicadores">Indicadores del turno</h2>
+    <p>Cada tarjeta compara el resultado del turno con la meta del proyecto: la barra es el valor y la marca blanca, la meta.</p>
   </div>
-  <div>
-    <div class="valor {% if indicadores.tasa_retiro is not None %}{% if indicadores.tasa_retiro >= 90 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
-      {% if indicadores.tasa_retiro is not None %}{{ indicadores.tasa_retiro }} %{% else %}—{% endif %}</div>
-    <div class="etiqueta">Retiro confirmado ({{ indicadores.retirados }} de {{ indicadores.defectuosos }})</div><div class="meta">Meta ≥ 90 %</div>
-  </div>
-  <div>
-    <div class="valor {% if indicadores.reaccion_promedio_s is not None %}{% if indicadores.reaccion_promedio_s <= 2 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
-      {% if indicadores.reaccion_promedio_s is not None %}{{ indicadores.reaccion_promedio_s }} s{% else %}—{% endif %}</div>
-    <div class="etiqueta">Reacción promedio del operario</div><div class="meta">Meta ≤ 2,0 s</div>
-  </div>
-  <div>
-    <div class="valor {% if indicadores.latencia_p95_ms is not None %}{% if indicadores.latencia_p95_ms < 1000 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
-      {% if indicadores.latencia_p95_ms is not None %}{{ indicadores.latencia_p95_ms }} ms{% else %}—{% endif %}</div>
-    <div class="etiqueta">Latencia p95 captura → alerta ({{ indicadores.mediciones_latencia }} mediciones)</div><div class="meta">KPI 2: meta &lt; 1 000 ms</div>
-  </div>
-  <div>
-    <div class="valor">{{ indicadores.con_evidencia }}</div>
-    <div class="etiqueta">Defectos con imagen de evidencia</div>
-  </div>
-  <div>
-    <div class="valor {% if indicadores.disponibilidad_pct is not None %}{% if indicadores.disponibilidad_pct >= 98.5 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
-      {% if indicadores.disponibilidad_pct is not None %}{{ indicadores.disponibilidad_pct }} %{% else %}—{% endif %}</div>
-    <div class="etiqueta">Disponibilidad de la estación ({{ indicadores.fallas_camara }} desconexiones)</div><div class="meta">KPI 3: meta ≥ 98,5 %</div>
-  </div>
+  <div class="kpis">{% include "calidad/parciales/tarjetas.html" with tarjetas=panel.tarjetas %}</div>
 </section>
 
-<section class="panel">
+<div class="dos-columnas">
+  <section class="panel">
+    <div class="panel-cabeza"><h2>Evolución de la merma</h2><span class="small texto-3">Merma acumulada filete a filete</span></div>
+    <div class="grafico-contenedor" id="grafico-merma">
+      <p class="grafico-nota">La franja roja es la zona sobre la meta. Pase el cursor por el gráfico para ver la merma en cada momento del turno.</p>
+    </div>
+  </section>
+  <section class="panel conteo">
+    <div class="panel-cabeza"><h2>Defectos por tipo</h2><span class="small texto-3">{{ stats.defectuosos }} piezas</span></div>
+    <div class="conteo-tipos conteo-tipos--solo">
+      <ol class="barras">
+        {% for d in defectos %}
+        <li><span class="barra-nombre">{{ d.etiqueta }}</span><span class="barra-pista"><span class="barra-relleno" style="width: {{ d.ancho|unlocalize }}%"></span></span><span class="barra-valor">{{ d.n }}</span></li>
+        {% endfor %}
+      </ol>
+      <p class="conteo-nota">De mayor a menor. Cada pieza se clasifica por su defecto de mayor confianza.</p>
+    </div>
+  </section>
+</div>
+
+<section class="panel mt-3">
   <div class="panel-cabeza"><h2>Evidencia de piezas defectuosas</h2><span class="small texto-3">{{ defectuosos|length }} más recientes</span></div>
   {% if defectuosos %}
-  <ul class="galeria galeria--turno" id="galeria">
+  <ul class="galeria galeria--turno">
     {% for f in defectuosos %}
     <li class="pieza{% if f.seguimiento.retirado_en %} pieza--retirada{% endif %}">
       {% if f.seguimiento.evidencia %}
@@ -54,8 +52,8 @@
       </a>
       {% else %}<div class="pieza-foto pieza-foto--vacia">Sin imagen</div>{% endif %}
       <div class="pieza-datos">
-        <strong>{{ f.clase_defecto }}</strong> <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}</span>
-        <span class="texto-2">Confianza {% widthratio f.confianza_yolo 1 100 %} %{% if f.seguimiento.latencia_ms %} · alerta en {{ f.seguimiento.latencia_ms|floatformat:0 }} ms{% endif %}</span>
+        <strong>{{ f.clase_defecto }}</strong> <span class="texto-2">{% widthratio f.confianza_yolo 1 100 %} %</span>
+        <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}{% if f.seguimiento.latencia_ms %} · alerta en {{ f.seguimiento.latencia_ms|floatformat:0 }} ms{% endif %}</span>
         <span class="estado-retiro">{% if f.seguimiento.retirado_en %}Retirada por {{ f.seguimiento.retirado_por.username|default:"—" }}{% if f.seguimiento.tiempo_reaccion_ms %} en {{ f.seguimiento.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}Retiro sin confirmar{% endif %}</span>
       </div>
     </li>
@@ -78,7 +76,7 @@
           <td>{{ a.get_tipo_alerta_display }}</td>
           <td class="num">{% if a.tipo_alerta == "Merma Critica" %}{{ a.umbral_disparado }} %{% elif a.tipo_alerta == "Ajuste de Umbral" %}{{ a.umbral_disparado }}{% else %}—{% endif %}</td>
           <td>{{ a.id_usuario.username|default:"Sistema" }}</td>
-          <td>{% if a.medida_correctiva %}{{ a.medida_correctiva.get_decision_display }}: {{ a.medida_correctiva.descripcion }}{% elif a.tipo_alerta == "Merma Critica" %}<span class="no-cumple">Pendiente</span>{% else %}—{% endif %}</td>
+          <td>{% if a.medida_correctiva %}{{ a.medida_correctiva.get_decision_display }}: {{ a.medida_correctiva.descripcion }}{% elif a.tipo_alerta == "Merma Critica" %}<span class="pill pill--alerta">Pendiente</span>{% else %}—{% endif %}</td>
         </tr>
         {% empty %}
         <tr><td colspan="5" class="texto-3">Sin desviaciones ni ajustes registrados en este turno.</td></tr>
@@ -87,4 +85,14 @@
     </table>
   </div>
 </section>
+{{ serie|json_script:"datos-serie" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/graficos.js' %}"></script>
+<script>
+  graficoMerma(document.getElementById("grafico-merma"),
+               JSON.parse(document.getElementById("datos-serie").textContent),
+               {{ stats.umbral_merma|unlocalize }});
+</script>
 {% endblock %}

@@ -4,75 +4,111 @@
 
   const cfg = window.BFISH;
   const $ = (id) => document.getElementById(id);
-  const CLASES = ["Hematoma", "Espina", "Anomalia de corte", "Descoloracion"];
-  const ETIQUETAS = ["Hematoma", "Espina", "Corte", "Descoloración"];
+  const NOMBRE_TIPO = { "Hematoma": "Hematoma", "Espina": "Espina o agalla", "Anomalia de corte": "Anomalía de corte", "Descoloracion": "Descoloración" };
 
   let socket = null;
   let pollingTimer = null;
   let reconexionTimer = null;
   let ultimaAlertaId = 0;
   let alertaTimer = null;
-  let umbralMerma = parseFloat($("umbral-merma").textContent) || 2.0;
+  let umbralMerma = 2.0;
 
-  // ------------------------------------------------------------------ gráfico
-  let datosIniciales = {};
-  try { datosIniciales = JSON.parse($("datos-clases").textContent) || {}; } catch (e) { datosIniciales = {}; }
-  const grafico = window.Chart ? new Chart($("grafico-clases"), {
-    type: "bar",
-    data: {
-      labels: ETIQUETAS,
-      datasets: [{
-        data: CLASES.map((c) => datosIniciales[c] || 0),
-        backgroundColor: ["#ef5a5a", "#e8d9c4", "#f0b341", "#b48ad6"],
-        borderRadius: 3,
-        barThickness: 16,
-      }],
-    },
-    options: {
-      indexAxis: "y",
-      animation: false,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { beginAtZero: true, ticks: { precision: 0, color: "#647a8b", font: { family: "Barlow" } },
-             grid: { color: "#1f303e" }, border: { display: false } },
-        y: { ticks: { color: "#c9d5de", font: { family: "Barlow", size: 13 } }, grid: { display: false }, border: { display: false } },
-      },
-    },
-  }) : null;
-
-  // ------------------------------------------------------------ actualización
+  // ------------------------------------------------------------ conteo del turno
   function actualizarStats(stats) {
     if (!stats) return;
     $("kpi-total").textContent = stats.total;
+    $("kpi-conformes").textContent = stats.conformes;
     $("kpi-defectuosos").textContent = stats.defectuosos;
-    $("kpi-merma").textContent = stats.tasa_merma.toFixed(2) + "%";
+    $("seg-conformes").style.flexGrow = stats.total ? stats.conformes : 1;
+    $("seg-defectuosos").style.flexGrow = stats.defectuosos;
     umbralMerma = stats.umbral_merma;
-    $("umbral-merma").textContent = umbralMerma;
-    const proporcion = Math.min(100, (stats.tasa_merma / (umbralMerma * 2)) * 100);
-    const barra = $("barra-merma");
-    barra.style.width = proporcion + "%";
-    barra.style.background = stats.tasa_merma > umbralMerma ? "var(--alerta)"
-      : stats.tasa_merma > umbralMerma * 0.75 ? "var(--aviso)" : "var(--ok)";
-    if (grafico && stats.por_clase) {
-      grafico.data.datasets[0].data = CLASES.map((c) => stats.por_clase[c] || 0);
-      grafico.update();
+    if (stats.por_clase) pintarBarras(stats.por_clase);
+  }
+
+  // Barras horizontales de un solo color, ordenadas de mayor a menor.
+  function pintarBarras(porClase) {
+    const lista = $("barras-defectos");
+    const filas = Object.entries(porClase).sort((a, b) => b[1] - a[1] || (NOMBRE_TIPO[a[0]] || a[0]).localeCompare(NOMBRE_TIPO[b[0]] || b[0]));
+    const maximo = Math.max(1, ...filas.map(([, n]) => n));
+    lista.replaceChildren(...filas.map(([clase, n]) => {
+      const li = document.createElement("li");
+      li.dataset.clase = clase;
+      const nombre = document.createElement("span");
+      nombre.className = "barra-nombre";
+      nombre.textContent = NOMBRE_TIPO[clase] || clase;
+      const pista = document.createElement("span");
+      pista.className = "barra-pista";
+      const relleno = document.createElement("span");
+      relleno.className = "barra-relleno";
+      relleno.style.width = (n * 100 / maximo) + "%";
+      pista.append(relleno);
+      const valor = document.createElement("span");
+      valor.className = "barra-valor";
+      valor.textContent = n;
+      li.append(nombre, pista, valor);
+      return li;
+    }));
+  }
+
+  // ------------------------------------------- estado de la línea e indicadores
+  function pintarPanel(panel) {
+    if (!panel) return;
+    const banda = $("estado-linea");
+    if (panel.estado) {
+      banda.className = `estado-linea estado-linea--${panel.estado.nivel}`;
+      $("estado-titulo").textContent = panel.estado.titulo;
+      $("estado-detalle").textContent = panel.estado.detalle;
     }
+    const contenedor = $("tarjetas");
+    (panel.tarjetas || []).forEach((t) => {
+      let tarjeta = contenedor.querySelector(`[data-clave="${t.clave}"]`);
+      if (!tarjeta) {
+        tarjeta = $("plantilla-tarjeta").content.querySelector(".kpi").cloneNode(true);
+        tarjeta.dataset.clave = t.clave;
+        contenedor.append(tarjeta);
+      }
+      tarjeta.className = `kpi kpi--${t.estado}`;
+      tarjeta.querySelectorAll("[data-campo]").forEach((el) => { el.textContent = t[el.dataset.campo] ?? ""; });
+      tarjeta.querySelector(".kpi-relleno").style.width = t.barra + "%";
+      tarjeta.querySelector(".kpi-marca").style.left = t.marca + "%";
+    });
+    const vacio = $("sin-tarjetas");
+    if (vacio) vacio.classList.toggle("d-none", (panel.tarjetas || []).length > 0);
   }
 
   function actualizarTurno(data) {
-    const badge = $("estado-turno");
+    const caja = $("estado-turno");
+    if (!caja) return;
+    caja.replaceChildren();
+    const nombre = document.createElement("strong");
     if (data.turno && data.turno.activo) {
-      const inicio = new Date(data.turno.fecha_inicio).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
-      badge.innerHTML = "";
-      badge.append(`Turno #${data.turno.id_turno}: ${data.turno.nombre_turno} `);
-      const detalle = document.createElement("small");
-      detalle.textContent = `abierto a las ${inicio} por ${data.turno.responsable}`;
-      badge.append(detalle);
+      const inicio = new Date(data.turno.fecha_inicio);
+      nombre.textContent = data.turno.nombre_turno;
+      const detalle = document.createElement("span");
+      detalle.textContent = `Abierto a las ${inicio.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} por ${data.turno.responsable}`;
+      const duracion = document.createElement("span");
+      duracion.className = "estado-duracion";
+      duracion.id = "estado-duracion";
+      caja.dataset.inicio = data.turno.fecha_inicio;
+      caja.append(nombre, detalle, duracion);
+      pintarDuracion();
     } else {
-      badge.textContent = "Sin turno abierto";
+      nombre.textContent = "Sin turno";
+      delete caja.dataset.inicio;
+      caja.append(nombre);
     }
   }
+
+  function pintarDuracion() {
+    const caja = $("estado-turno");
+    const destino = $("estado-duracion");
+    if (!caja || !destino || !caja.dataset.inicio) return;
+    const minutos = Math.max(0, Math.floor((Date.now() - Date.parse(caja.dataset.inicio)) / 60000));
+    const h = Math.floor(minutos / 60);
+    destino.textContent = h ? `En curso hace ${h} h ${minutos % 60} min` : `En curso hace ${minutos} min`;
+  }
+  pintarDuracion();
+  setInterval(pintarDuracion, 30000);
 
   function agregarAlerta(a) {
     if (!a || !a.id_alerta) return;
@@ -333,6 +369,7 @@
       case "estado_polling":
         actualizarTurno(ev);
         actualizarStats(ev.stats);
+        pintarPanel(ev.panel);
         if (ev.config) {
           $("umbral-confianza").textContent = ev.config.umbral_confianza;
         }
@@ -344,15 +381,18 @@
         break;
       case "filete":
         actualizarStats(ev.stats);
+        pintarPanel(ev.panel);
         break;
       case "defecto":
         actualizarStats(ev.stats);
+        pintarPanel(ev.panel);
         agregarEvidencia(ev);
         mostrarAlertaRetiro(ev);
         agregarAlerta({ id_alerta: ev.id_alerta, tipo_alerta: "Defecto Unitario", umbral_disparado: ev.confianza_yolo, timestamp_alerta: new Date().toISOString() });
         break;
       case "retiro":
         marcarRetirada(ev.id_filete, ev.tiempo_reaccion_ms);
+        pintarPanel(ev.panel);
         break;
       case "merma_critica":
         agregarAlerta(ev);
@@ -366,11 +406,11 @@
       case "turno":
         actualizarTurno(ev);
         actualizarStats(ev.stats);
+        pintarPanel(ev.panel);
         if (cfg.esSupervisor) setTimeout(() => window.location.reload(), 800);
         break;
       case "configuracion":
         $("umbral-confianza").textContent = ev.umbral_confianza;
-        $("umbral-merma").textContent = ev.umbral_merma;
         umbralMerma = ev.umbral_merma;
         break;
       case "estado_motor":

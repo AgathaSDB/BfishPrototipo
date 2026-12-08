@@ -1,25 +1,23 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block titulo %}Monitoreo · Bfish{% endblock %}
 {% block encabezado %}Monitoreo de la línea{% endblock %}
+{% block acciones %}
+  <div class="chips-sistema" aria-label="Estado del sistema">
+    <span class="chip" id="estado-camara">Cámara sin datos</span>
+    <span class="chip" id="estado-canal">Conectando</span>
+    <span class="chip" id="estado-latencia" title="Tiempo entre la captura y la alerta en pantalla (meta: menos de 1 s)">Latencia —</span>
+    <span class="chip" id="estado-fps">— FPS</span>
+  </div>
+{% endblock %}
 
 {% block contenido %}
-<div class="franja-linea" aria-live="polite">
-  <div class="turno" id="estado-turno">
-    {% if turno %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}
-      <small>abierto a las {{ turno.fecha_inicio|date:"H:i" }} por {{ turno.id_usuario.username }}</small>
-    {% else %}Sin turno abierto{% endif %}
-  </div>
-  <span class="chip" id="estado-camara">Cámara sin datos</span>
-  <span class="chip" id="estado-canal">Conectando</span>
-  <span class="chip" id="estado-latencia" title="Tiempo entre la captura y la alerta en pantalla (meta: menos de 1 s)">Latencia —</span>
-  <span class="chip" id="estado-fps">— FPS</span>
-</div>
+{% include "calidad/parciales/estado_linea.html" with mostrar_turno=True %}
 
 <div class="monitor">
-  <section>
+  <section aria-label="Video en vivo">
     <div class="visor" id="visor">
-      <img id="stream" src="{{ STREAM_URL }}" alt="Video en vivo de la cinta transportadora" onerror="this.classList.add('sin-senal')">
+      <img id="stream" src="{{ STREAM_URL }}" alt="Video en vivo de la línea con las detecciones de YOLOv8" onerror="this.classList.add('sin-senal')">
       <div class="sin-senal-texto">
         <strong>Sin video del motor de visión</strong>
         <span class="small">Verifique que la cámara esté conectada y que el motor de visión esté en ejecución.</span>
@@ -53,36 +51,53 @@
       </div>
       <button class="btn btn-primary" type="submit">Usar esta cámara</button>
     </form>
-    <div class="merma-critica d-none" id="panel-merma" role="alert">
-      <strong>Merma crítica:</strong> <span id="merma-detalle"></span>
-      {% if user.es_supervisor %}<div class="small texto-2 mt-1">Revise la fileteadora y registre la medida correctiva en «Desviaciones pendientes».</div>{% endif %}
-    </div>
   </section>
 
-  <section class="panel inspeccion" aria-label="Inspección del turno">
-    <div class="panel-cabeza"><h2>Inspección del turno</h2></div>
-    <div class="cifras">
-      <div><div class="valor" id="kpi-total">{{ stats.total|default:0 }}</div><div class="etiqueta">Inspeccionados</div></div>
-      <div><div class="valor valor--defecto" id="kpi-defectuosos">{{ stats.defectuosos|default:0 }}</div><div class="etiqueta">Defectuosos</div></div>
-      <div><div class="valor" id="kpi-merma">{{ stats.tasa_merma|default:0 }}%</div><div class="etiqueta">Merma</div></div>
-    </div>
-    <div class="medidor">
-      <div class="medidor-cabeza">
-        <span>Merma frente al umbral de <strong id="umbral-merma">{{ config.umbral_merma }}</strong> %</span>
-        <span>Confianza mínima <strong id="umbral-confianza">{{ config.umbral_confianza }}</strong></span>
+  <section class="panel conteo" aria-label="Inspección del turno">
+    <div class="panel-cabeza"><h2>Inspección del turno</h2><span class="small texto-3">Confianza mínima <strong id="umbral-confianza">{{ config.umbral_confianza }}</strong></span></div>
+    <div class="conteo-cifras">
+      <div class="conteo-total">
+        <span class="cifra" id="kpi-total">{{ stats.total|default:0 }}</span>
+        <span class="etiqueta">filetes inspeccionados</span>
       </div>
-      <div class="medidor-pista" aria-hidden="true">
-        <div class="medidor-relleno" id="barra-merma"></div>
-        <div class="medidor-umbral" title="Umbral de merma"></div>
+      <div class="conteo-partes">
+        <div><span class="punto punto--ok" aria-hidden="true"></span><span class="cifra" id="kpi-conformes">{{ stats.conformes|default:0 }}</span><span class="etiqueta">conformes</span></div>
+        <div><span class="punto punto--alerta" aria-hidden="true"></span><span class="cifra" id="kpi-defectuosos">{{ stats.defectuosos|default:0 }}</span><span class="etiqueta">defectuosos</span></div>
       </div>
-      <div class="medidor-escala"><span>0 %</span><span>umbral</span><span>el doble</span></div>
+      <div class="segmentos" aria-hidden="true">
+        <span class="segmento segmento--ok" id="seg-conformes" style="flex-grow: {{ stats.conformes|default:1 }}"></span>
+        <span class="segmento segmento--alerta" id="seg-defectuosos" style="flex-grow: {{ stats.defectuosos|default:0 }}"></span>
+      </div>
     </div>
-    <div class="medidor">
-      <div class="medidor-cabeza"><span>Defectos por categoría</span></div>
-      <div class="grafico"><canvas id="grafico-clases" aria-label="Defectos por categoría"></canvas></div>
+    <div class="conteo-tipos">
+      <h3>Defectos por tipo</h3>
+      <ol class="barras" id="barras-defectos">
+        {% for d in defectos %}
+        <li data-clase="{{ d.clase }}"><span class="barra-nombre">{{ d.etiqueta }}</span><span class="barra-pista"><span class="barra-relleno" style="width: {{ d.ancho|unlocalize }}%"></span></span><span class="barra-valor">{{ d.n }}</span></li>
+        {% empty %}
+        <li class="barras-vacio">Sin defectos registrados.</li>
+        {% endfor %}
+      </ol>
+      <p class="conteo-nota">Cada pieza se cuenta una vez, aunque se vea en muchos fotogramas.</p>
     </div>
   </section>
 </div>
+
+<div class="merma-critica d-none" id="panel-merma" role="alert">
+  <strong>Merma crítica:</strong> <span id="merma-detalle"></span>
+  {% if user.es_supervisor %}<span class="texto-2"> Revise la fileteadora y registre la medida correctiva en «Desviaciones pendientes».</span>{% endif %}
+</div>
+
+<section class="indicadores-turno" aria-labelledby="titulo-indicadores">
+  <div class="seccion-cabeza">
+    <h2 id="titulo-indicadores">Indicadores del turno</h2>
+    <p>Cada tarjeta compara el valor del turno con la meta del proyecto. La barra muestra el valor y la marca blanca, la meta.</p>
+  </div>
+  <div class="kpis" id="tarjetas">
+    {% include "calidad/parciales/tarjetas.html" with tarjetas=panel.tarjetas %}
+  </div>
+  {% if not panel.tarjetas %}<p class="vacio" id="sin-tarjetas">Los indicadores aparecen cuando el supervisor abre un turno.</p>{% endif %}
+</section>
 
 <section class="panel evidencias" aria-label="Evidencia de defectos del turno">
   <div class="panel-cabeza">
@@ -175,11 +190,12 @@
   {% endif %}
 </div>
 
-{{ stats.por_clase|json_script:"datos-clases" }}
+<template id="plantilla-tarjeta">
+  {% include "calidad/parciales/tarjetas.html" with tarjetas=plantilla_tarjeta %}
+</template>
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'vendor/chart.umd.js' %}"></script>
 <script>
   window.BFISH = {
     wsPath: "/ws/linea/",

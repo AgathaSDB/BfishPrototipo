@@ -74,7 +74,7 @@ source .venv/bin/activate            # Windows: .venv\Scripts\activate
 
 # 1) Backend
 pip install -r backend/requirements.txt
-python scripts/descargar_estaticos.py          # Bootstrap y Chart.js (una sola vez)
+python scripts/descargar_estaticos.py          # Bootstrap y tipografía (una sola vez)
 cd backend
 export DB_ENGINE=sqlite DJANGO_DEBUG=true STREAM_URL=http://localhost:8001/stream.mjpg
 #   Windows PowerShell:  $env:DB_ENGINE="sqlite"; $env:DJANGO_DEBUG="true"; $env:STREAM_URL="http://localhost:8001/stream.mjpg"

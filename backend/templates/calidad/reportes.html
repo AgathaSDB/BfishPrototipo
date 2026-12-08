@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% load static l10n %}
 {% block titulo %}Reportes · Bfish{% endblock %}
 {% block encabezado %}Reportes de calidad{% endblock %}
-{% block bajada %}<p>Métricas consolidadas por turno. Exporte el periodo filtrado para auditorías o la gerencia.</p>{% endblock %}
+{% block bajada %}<p>Resultados consolidados por turno. Exporte el periodo filtrado para auditorías o para la gerencia.</p>{% endblock %}
 {% block acciones %}
   <a class="btn btn-secundario" href="?{{ query }}{% if query %}&{% endif %}formato=csv">Exportar CSV</a>
   <a class="btn btn-primary" href="?{{ query }}{% if query %}&{% endif %}formato=pdf">Exportar PDF</a>
@@ -22,16 +23,51 @@
   <div><div class="valor">{{ resumen.turnos }}</div><div class="etiqueta">Turnos</div></div>
   <div><div class="valor">{{ resumen.total }}</div><div class="etiqueta">Filetes inspeccionados</div></div>
   <div><div class="valor" style="color: var(--alerta)">{{ resumen.defectuosos }}</div><div class="etiqueta">Defectuosos</div></div>
-  <div><div class="valor" style="color: {% if resumen.tasa_merma > 2 %}var(--alerta){% else %}var(--ok){% endif %}">{{ resumen.tasa_merma }} %</div><div class="etiqueta">Merma del periodo (meta bajo 2 %)</div></div>
-  <div><div class="valor">{{ resumen.alertas_merma }}</div><div class="etiqueta">Alertas de merma crítica</div></div>
+  <div>
+    <div class="valor">{{ resumen.tasa_merma }} %</div>
+    <div class="etiqueta">Merma del periodo</div>
+    <span class="pill {% if resumen.tasa_merma > umbral_merma %}pill--alerta{% else %}pill--ok{% endif %}">{% if resumen.tasa_merma > umbral_merma %}Sobre la meta de {{ umbral_merma }} %{% else %}Bajo la meta de {{ umbral_merma }} %{% endif %}</span>
+  </div>
+  <div>
+    <div class="valor">{% if resumen.tasa_retiro is not None %}{{ resumen.tasa_retiro }} %{% else %}—{% endif %}</div>
+    <div class="etiqueta">Piezas defectuosas retiradas (meta 90 %)</div>
+  </div>
 </section>
 
-<section class="panel">
+<div class="dos-columnas">
+  <section class="panel">
+    <div class="panel-cabeza"><h2>Merma por turno</h2><span class="small texto-3">{{ datos_turnos|length }} turnos, del más antiguo al más reciente</span></div>
+    <div class="grafico-contenedor" id="grafico-turnos">
+      <p class="grafico-nota">Las columnas rojas superan la meta de {{ umbral_merma }} %. Pase el cursor por una columna para ver el turno.</p>
+    </div>
+  </section>
+
+  <section class="panel modelo" aria-labelledby="titulo-modelo">
+    <div class="panel-cabeza"><h2 id="titulo-modelo">Precisión del modelo de visión</h2><span class="kpi-sigla">KPI 1</span></div>
+    <div class="panel-cuerpo">
+      {% if modelo %}
+      <dl class="modelo-cifras">
+        <div><dt>mAP@0,5</dt><dd><span class="cifra">{{ modelo.map50 }}</span> %</dd><dd class="texto-3">meta 88 %</dd></div>
+        <div><dt>Recall</dt><dd><span class="cifra">{{ modelo.recall }}</span> %</dd><dd class="texto-3">meta 85 %</dd></div>
+        <div><dt>Inferencia p95</dt><dd><span class="cifra">{{ modelo.inferencia_ms }}</span> ms</dd><dd class="texto-3">meta ≤ 300 ms</dd></div>
+      </dl>
+      <p class="kpi-explicacion">De cada 100 defectos reales, el modelo encuentra {{ modelo.recall|floatformat:0 }}. Se midió con {{ modelo.imagenes }} imágenes de {{ modelo.conjunto }} del dataset público LaksData; la meta del informe se debe validar con imágenes propias de Bfish.</p>
+      <details class="kpi-formula"><summary>¿Qué significa cada número?</summary>
+        <p><strong>mAP@0,5:</strong> qué tan bien ubica y clasifica los defectos (0 a 100 %). <strong>Recall:</strong> porcentaje de defectos reales que detecta. <strong>Inferencia:</strong> tiempo que tarda en analizar un fotograma.</p>
+      </details>
+      {% else %}
+      <p class="texto-2 mb-0">Aún no hay una evaluación registrada. Ejecute <code>scripts\windows\EVALUAR_MODELO.cmd</code> para medir el modelo.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="panel mt-3">
   <div class="table-responsive">
     <table class="tabla">
       <thead>
         <tr><th>Turno</th><th>Nombre</th><th>Inicio</th><th>Cierre</th><th>Responsable</th>
-          <th class="num">Total</th><th class="num">Defectuosos</th><th class="num">Merma</th>
+          <th class="num">Total</th><th class="num">Defectuosos</th><th>Merma</th>
           <th class="num">Hematoma</th><th class="num">Espina</th><th class="num">Corte</th><th class="num">Descoloración</th>
           <th class="num">Alertas</th><th></th></tr>
       </thead>
@@ -41,7 +77,7 @@
           <td><a href="{% url 'detalle_turno' t.id_turno %}">#{{ t.id_turno }}</a></td><td>{{ t.nombre_turno }}</td>
           <td>{{ t.fecha_inicio|date:"d-m-Y H:i" }}</td><td>{{ t.fecha_cierre|date:"d-m-Y H:i"|default:"En curso" }}</td>
           <td>{{ t.id_usuario.username }}</td><td class="num">{{ t.n_total }}</td><td class="num">{{ t.n_defectuosos }}</td>
-          <td class="num {% if t.tasa > 2 %}fuera{% endif %}">{{ t.tasa }} %</td>
+          <td><span class="pill {% if t.fuera %}pill--alerta{% else %}pill--ok{% endif %}">{{ t.tasa }} %</span></td>
           <td class="num">{{ t.n_hematoma }}</td><td class="num">{{ t.n_espina }}</td>
           <td class="num">{{ t.n_corte }}</td><td class="num">{{ t.n_descoloracion }}</td><td class="num">{{ t.n_alertas_merma }}</td>
           <td class="text-nowrap"><a href="{% url 'detalle_turno' t.id_turno %}" title="Indicadores, evidencias y bitácora del turno">Ver</a> ·
@@ -54,4 +90,14 @@
     </table>
   </div>
 </section>
+{{ datos_turnos|json_script:"datos-turnos" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/graficos.js' %}"></script>
+<script>
+  graficoTurnos(document.getElementById("grafico-turnos"),
+                JSON.parse(document.getElementById("datos-turnos").textContent),
+                {{ umbral_merma|unlocalize }});
+</script>
 {% endblock %}

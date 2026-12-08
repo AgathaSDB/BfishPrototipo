@@ -21,6 +21,11 @@ def main() -> int:
     p.add_argument("--lote", type=int, default=16)
     p.add_argument("--dispositivo", default="0", help="0 = GPU RTX 3070; cpu; mps")
     p.add_argument("--nombre", default="filetes")
+    p.add_argument(
+        "--proyecto",
+        default="resultados_modelo/entrenamiento",
+        help="Carpeta donde Ultralytics guarda curvas, matriz de confusión y pesos",
+    )
     p.add_argument("--destino", default="modelos/best.pt", help="Copia final de los mejores pesos")
     args = p.parse_args()
 
@@ -33,7 +38,7 @@ def main() -> int:
         imgsz=args.imgsz,
         batch=args.lote,
         device=args.dispositivo,
-        project="runs/bfish",
+        project=str(Path(args.proyecto).resolve()),
         name=args.nombre,
         patience=30,
         seed=42,

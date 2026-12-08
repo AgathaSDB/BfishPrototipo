@@ -35,12 +35,16 @@ def dashboard(request):
         pendientes = turno.alertas.filter(
             tipo_alerta=TipoAlerta.MERMA_CRITICA, medida_correctiva__isnull=True
         ).order_by("-timestamp_alerta")
+    stats = services.estadisticas_turno(turno) if turno else None
     return render(
         request,
         "calidad/dashboard.html",
         {
             "turno": turno,
-            "stats": services.estadisticas_turno(turno) if turno else None,
+            "stats": stats,
+            "panel": services.panel_turno(turno, stats),
+            "defectos": services.defectos_por_tipo(stats["por_clase"]) if stats else [],
+            "plantilla_tarjeta": [services.tarjeta_plantilla()],
             "config": ConfiguracionSistema.actual(),
             "form_apertura": AperturaTurnoForm(),
             "form_medida": MedidaCorrectivaForm(),
@@ -165,8 +169,10 @@ def reportes_view(request):
         respuesta = HttpResponse(pdf, content_type="application/pdf")
         respuesta["Content-Disposition"] = f'attachment; filename="bfish_reporte_{sello}.pdf"'
     else:
+        config = ConfiguracionSistema.actual()
         for t in turnos:
             t.tasa = reportes.tasa(t)
+            t.fuera = t.tasa > config.umbral_merma
         respuesta = render(
             request,
             "calidad/reportes.html",
@@ -175,6 +181,18 @@ def reportes_view(request):
                 "turnos": turnos,
                 "resumen": reportes.resumen_periodo(turnos),
                 "query": request.GET.urlencode(),
+                "umbral_merma": config.umbral_merma,
+                "modelo": services.metricas_modelo(),
+                "datos_turnos": [
+                    {
+                        "id": t.id_turno,
+                        "nombre": t.nombre_turno,
+                        "fecha": timezone.localtime(t.fecha_inicio).strftime("%d-%m %H:%M"),
+                        "tasa": t.tasa,
+                        "total": t.n_total,
+                    }
+                    for t in turnos[:60]
+                ],
             },
         )
     duracion = (time.perf_counter() - inicio) * 1000
@@ -213,13 +231,16 @@ def detalle_turno(request, id_turno):
         .select_related("id_usuario", "medida_correctiva", "medida_correctiva__usuario")
         .order_by("-timestamp_alerta")
     )
+    stats = services.estadisticas_turno(turno)
     return render(
         request,
         "calidad/turno_detalle.html",
         {
             "turno": turno,
-            "stats": services.estadisticas_turno(turno),
-            "indicadores": services.indicadores_turno(turno),
+            "stats": stats,
+            "panel": services.panel_turno(turno, stats),
+            "defectos": services.defectos_por_tipo(stats["por_clase"]),
+            "serie": services.serie_merma(turno),
             "defectuosos": defectuosos,
             "bitacora": bitacora,
         },

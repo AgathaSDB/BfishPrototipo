@@ -2,7 +2,7 @@
 setlocal
 title Bfish - Demo con la camara del telefono
 cd /d "%~dp0..\.."
-set "GUARDADA=datasets\ultima_camara.txt"
+set "GUARDADA=vision\logs\ultima_camara.txt"
 set "FUENTE=%~1"
 if not "%FUENTE%"=="" goto normalizar
 
@@ -28,7 +28,7 @@ if "%FUENTE%"=="" (
 rem Si solo se escribio la IP, se completa con el puerto y la ruta de DroidCam.
 echo %FUENTE% | find "://" >nul
 if errorlevel 1 set "FUENTE=http://%FUENTE%:4747/video"
-if not exist datasets mkdir datasets
+if not exist vision\logs mkdir vision\logs
 >"%GUARDADA%" echo %FUENTE%
 
 set DETECTOR=simulado

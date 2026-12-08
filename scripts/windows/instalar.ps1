@@ -11,7 +11,7 @@
     1. Instala Git y Python 3.12 con winget (solo si faltan).
     2. Clona el repositorio en %USERPROFILE%\BfishPrototipo (si no se ejecuta desde el).
     3. Crea el entorno virtual .venv e instala las dependencias.
-    4. Descarga Bootstrap y Chart.js, crea la base SQLite, los usuarios demo e historial de ejemplo.
+    4. Descarga Bootstrap y la tipografia, crea la base SQLite, los usuarios demo e historial de ejemplo.
 #>
 param(
     [switch]$ConYolo,
@@ -108,7 +108,7 @@ if ($ConYolo) {
 }
 
 # ---------------------------------------------------------------- 5. Datos de la demo
-Paso "Descargando Bootstrap y Chart.js"
+Paso "Descargando Bootstrap y la tipografia"
 Ejecutar $VPy @("scripts\descargar_estaticos.py")
 
 Paso "Creando base de datos SQLite, usuarios demo e historial de ejemplo"
