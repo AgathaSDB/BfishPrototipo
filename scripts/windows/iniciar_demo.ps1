@@ -83,4 +83,4 @@ Write-Host "Demo iniciada." -ForegroundColor Green
 Write-Host " 1. Ingrese como 'supervisor' (clave Bfish2026!)."
 Write-Host " 2. Abra un turno marcando la verificacion optica."
 Write-Host " 3. Observe los filetes y las alertas de retiro en el dashboard."
-Write-Host "Para detener: cierre las dos ventanas de PowerShell."
+Write-Host "Para detener: cierre las dos ventanas de PowerShell o use scripts\windows\DETENER_DEMO.cmd."
