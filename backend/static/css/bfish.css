@@ -472,5 +472,4 @@ fieldset legend.form-label { font-size: 1rem; float: none; }
   .cabecera { align-items: flex-start; }
   .barras li { grid-template-columns: 110px minmax(0, 1fr) 2.5ch; }
   .modelo-cifras { grid-template-columns: 1fr 1fr; }
-  .riel-usuario form { display: none; }
 }
