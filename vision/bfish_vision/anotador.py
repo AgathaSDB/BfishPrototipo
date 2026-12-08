@@ -68,11 +68,14 @@ def anotar(
 ANCHO_EVIDENCIA = 960
 
 
-def _texto(
-    frame: np.ndarray, texto: str, origen: tuple[int, int], escala: float, color, grosor: int = 1
-) -> None:
-    cv2.putText(frame, texto, origen, cv2.FONT_HERSHEY_SIMPLEX, escala, (0, 0, 0), grosor + 2, cv2.LINE_AA)
-    cv2.putText(frame, texto, origen, cv2.FONT_HERSHEY_SIMPLEX, escala, color, grosor, cv2.LINE_AA)
+def _etiqueta(frame: np.ndarray, texto: str, esquina: tuple[int, int]) -> None:
+    """Texto blanco sobre fondo rojo, encima de la caja (o dentro si no cabe)."""
+    (tw, th), _ = cv2.getTextSize(texto, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+    x, y = esquina
+    y_texto = y - 6 if y - th - 8 >= 0 else y + th + 6
+    cv2.rectangle(frame, (x, y_texto - th - 4), (x + tw + 6, y_texto + 4), COLOR_DEFECTO, -1)
+    blanco = (255, 255, 255)
+    cv2.putText(frame, texto, (x + 3, y_texto), cv2.FONT_HERSHEY_SIMPLEX, 0.5, blanco, 1, cv2.LINE_AA)
 
 
 def generar_evidencia(
@@ -97,13 +100,7 @@ def generar_evidencia(
                 if x1 <= cx <= x2 and y1 <= cy <= y2:
                     a1, b1, a2, b2 = (int(v) for v in d.bbox)
                     cv2.rectangle(imagen, (a1, b1), (a2, b2), (255, 255, 255), 2)
-                    _texto(
-                        imagen,
-                        f"{MAPA_DEFECTOS[d.clase]} {d.confianza:.2f}",
-                        (a1, max(14, b1 - 6)),
-                        0.55,
-                        (255, 255, 255),
-                    )
+                    _etiqueta(imagen, f"{MAPA_DEFECTOS[d.clase]} {d.confianza:.2f}", (a1, b1))
     alto, ancho = imagen.shape[:2]
     if ancho > ANCHO_EVIDENCIA:
         escala = ANCHO_EVIDENCIA / ancho

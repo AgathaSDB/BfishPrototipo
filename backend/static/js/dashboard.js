@@ -31,6 +31,7 @@
     options: {
       indexAxis: "y",
       animation: false,
+      maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
         x: { beginAtZero: true, ticks: { precision: 0, color: "#647a8b", font: { family: "Barlow" } },
@@ -151,7 +152,8 @@
     requestAnimationFrame(() => {
       const tsRender = Date.now();
       if (alertaActual && alertaActual.id_filete === ev.id_filete) alertaActual.tsRender = tsRender;
-      if (latencia != null) {
+      // Una alerta repetida al conectar la pantalla no mide la latencia del sistema.
+      if (latencia != null && ev.medirLatencia !== false) {
         const total = Math.round(tsRender - ev.ts_captura_ms);
         const badge = $("estado-latencia");
         badge.textContent = `Latencia ${total} ms`;
@@ -274,14 +276,14 @@
   }
 
   // Alertas de defecto que llegan por consulta (respaldo) o al conectar.
-  function defectoDesdeAlerta(a) {
+  function defectoDesdeAlerta(a, enVivo) {
     const f = a.filete;
     if (!f) return;
     agregarEvidencia(f);
     const ts = Date.parse(f.timestamp_captura);
     if (!f.retirado && ts && Date.now() - ts < VENTANA_ALERTA_MS) {
       mostrarAlertaRetiro({ id_filete: f.id_filete, clase_defecto: f.clase_defecto, confianza_yolo: f.confianza_yolo,
-        ts_captura_ms: ts, evidencia_url: f.evidencia_url, track_id: null });
+        ts_captura_ms: ts, evidencia_url: f.evidencia_url, track_id: null, medirLatencia: enVivo });
     }
   }
 
@@ -337,7 +339,7 @@
         (ev.alertas || []).slice().reverse().forEach((a) => {
           if (a.id_alerta <= ultimaAlertaId) return;
           agregarAlerta(a);
-          if (a.tipo_alerta === "Defecto Unitario") defectoDesdeAlerta(a);
+          if (a.tipo_alerta === "Defecto Unitario") defectoDesdeAlerta(a, ev.evento === "estado_polling");
         });
         break;
       case "filete":
