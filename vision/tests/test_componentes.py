@@ -194,3 +194,27 @@ def test_evidencia_jpeg_del_filete_defectuoso():
     payload = replace(resultado, evidencia_jpg=b64).a_payload()
     assert payload["evidencia_jpg"] == b64
     assert "evidencia_jpg" not in resultado.a_payload()
+
+
+def test_telemetria_escribe_una_fila_por_intervalo(tmp_path):
+    from bfish_vision.telemetria import COLUMNAS, Telemetria
+
+    reloj = {"t": 0.0}
+    t = Telemetria(tmp_path / "logs" / "telemetria.csv", intervalo_s=1.0, reloj=lambda: reloj["t"])
+    for ms in (20.0, 30.0, 40.0):
+        t.registrar(True, ms)
+    t.registrar(False)
+    reloj["t"] = 0.5
+    assert t.tal_vez_escribir(fuente="webcam:0") is False
+    reloj["t"] = 1.0
+    assert t.tal_vez_escribir(fuente="webcam:0", camara="conectada", filetes=4, medir_gpu=False) is True
+    t.cerrar()
+    filas = (tmp_path / "logs" / "telemetria.csv").read_text(encoding="utf-8").strip().splitlines()
+    assert filas[0].split(";") == COLUMNAS
+    datos = dict(zip(COLUMNAS, filas[1].split(";"), strict=True))
+    assert datos["fps"] == "3.0" and datos["fallos_lectura"] == "1"
+    assert datos["inferencia_ms_prom"] == "30.0" and datos["inferencia_ms_max"] == "40.0"
+    assert datos["filetes"] == "4"
+    # Al reabrir el archivo no se repite el encabezado.
+    Telemetria(tmp_path / "logs" / "telemetria.csv").cerrar()
+    assert (tmp_path / "logs" / "telemetria.csv").read_text(encoding="utf-8").count("timestamp") == 1

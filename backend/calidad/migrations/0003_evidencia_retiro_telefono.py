@@ -116,4 +116,28 @@ class Migration(migrations.Migration):
                 "db_table": "seguimiento_defecto",
             },
         ),
+        migrations.CreateModel(
+            name="DisponibilidadTurno",
+            fields=[
+                (
+                    "turno",
+                    models.OneToOneField(
+                        db_column="id_turno",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        primary_key=True,
+                        related_name="disponibilidad",
+                        serialize=False,
+                        to="calidad.loteturno",
+                    ),
+                ),
+                ("segundos_operativos", models.FloatField(default=0.0)),
+                ("ultimo_latido", models.DateTimeField(blank=True, null=True)),
+                ("ultimo_estado", models.CharField(blank=True, default="", max_length=20)),
+            ],
+            options={
+                "verbose_name": "disponibilidad del turno",
+                "verbose_name_plural": "disponibilidad de turnos",
+                "db_table": "disponibilidad_turno",
+            },
+        ),
     ]

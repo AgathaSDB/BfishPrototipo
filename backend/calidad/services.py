@@ -28,6 +28,7 @@ from .models import (
     ClaseDefecto,
     ConfiguracionSistema,
     DecisionCorrectiva,
+    DisponibilidadTurno,
     FuenteCamara,
     LoteTurno,
     MedidaCorrectiva,
@@ -455,6 +456,7 @@ def indicadores_turno(turno: LoteTurno) -> dict:
         "latencia_p95_ms": round(p95) if p95 is not None else None,
         "mediciones_latencia": len(latencias),
         "fallas_camara": turno.alertas.filter(tipo_alerta=TipoAlerta.FALLA_CAMARA).count(),
+        "disponibilidad_pct": disponibilidad_pct(turno),
     }
 
 
@@ -614,13 +616,48 @@ def registrar_estado_motor(payload: dict) -> dict:
     }
     anterior = _estado_camara.get("camara")
     _estado_camara["camara"] = estado["camara"]
+    turno = obtener_turno_activo()
+    if turno is not None:
+        acumular_disponibilidad(turno, estado["camara"])
     if anterior == "conectada" and estado["camara"] == "desconectada":
-        turno = obtener_turno_activo()
         if turno is not None:
             Alerta.objects.create(id_turno=turno, tipo_alerta=TipoAlerta.FALLA_CAMARA, umbral_disparado=0.0)
         auditoria.error("CAMARA_DESCONECTADA fuente=%s", estado["fuente"])
     notificar(estado)
     return estado
+
+
+# Un hueco mayor entre latidos (motor caído o detenido) no cuenta como operativo.
+MAX_HUECO_LATIDO_S = 10.0
+
+
+def acumular_disponibilidad(
+    turno: LoteTurno, camara: str, ahora: datetime | None = None
+) -> DisponibilidadTurno:
+    """KPI 3: suma el tiempo entre latidos consecutivos con la cámara conectada."""
+    ahora = ahora or timezone.now()
+    disp, _ = DisponibilidadTurno.objects.get_or_create(turno=turno)
+    if disp.ultimo_latido is not None and disp.ultimo_estado == "conectada" and camara == "conectada":
+        hueco = (ahora - disp.ultimo_latido).total_seconds()
+        if 0 < hueco <= MAX_HUECO_LATIDO_S:
+            disp.segundos_operativos += hueco
+    disp.ultimo_latido = ahora
+    disp.ultimo_estado = camara
+    disp.save()
+    return disp
+
+
+def disponibilidad_pct(turno: LoteTurno, ahora: datetime | None = None) -> float | None:
+    """Disponibilidad (%) = tiempo operativo de la estación / duración del turno × 100."""
+    try:
+        operativo = turno.disponibilidad.segundos_operativos
+    except DisponibilidadTurno.DoesNotExist:
+        return None
+    fin = turno.fecha_cierre or ahora or timezone.now()
+    duracion = (fin - turno.fecha_inicio).total_seconds()
+    if duracion <= 0:
+        return None
+    return round(min(100.0, operativo * 100.0 / duracion), 1)
 
 
 def registrar_latencia(id_filete: str, ts_captura_ms: float, ts_render_ms: float) -> float:

@@ -73,7 +73,7 @@ $extra = ""
 if ($Mostrar) { $extra = "--mostrar" }
 $cmdVision = "`$host.UI.RawUI.WindowTitle='Bfish - Motor de vision'; " +
              "& '$VPy' -m bfish_vision --fuente '$Fuente' --detector $Detector --pesos '$Pesos' " +
-             "--transporte http --prob-defecto $ProbDefecto $extra"
+             "--transporte http --prob-defecto $ProbDefecto --telemetria logs\telemetria.csv $extra"
 Start-Process powershell -WorkingDirectory (Join-Path $Raiz "vision") -ArgumentList "-NoExit", "-Command", $cmdVision
 
 Start-Sleep -Seconds 2

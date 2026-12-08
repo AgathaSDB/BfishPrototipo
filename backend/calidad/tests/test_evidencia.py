@@ -220,3 +220,30 @@ def test_dashboard_habla_de_telefono_y_no_de_iphone(client, operario, config):
     html = ingresar(client, operario).get(reverse("dashboard")).content.decode()
     assert "Cámara del teléfono" in html
     assert "iPhone" not in html
+
+
+# ----------------------------------------------------------- KPI 3 disponibilidad
+def test_disponibilidad_suma_solo_tiempo_con_camara_conectada(turno):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    t0 = timezone.now()
+    services.acumular_disponibilidad(turno, "conectada", t0)
+    services.acumular_disponibilidad(turno, "conectada", t0 + timedelta(seconds=2))
+    services.acumular_disponibilidad(turno, "conectada", t0 + timedelta(seconds=4))
+    services.acumular_disponibilidad(turno, "desconectada", t0 + timedelta(seconds=6))
+    services.acumular_disponibilidad(turno, "conectada", t0 + timedelta(seconds=8))
+    # Hueco de 60 s sin latidos (motor detenido): no cuenta.
+    services.acumular_disponibilidad(turno, "conectada", t0 + timedelta(seconds=68))
+    services.acumular_disponibilidad(turno, "conectada", t0 + timedelta(seconds=70))
+    turno.refresh_from_db()
+    assert turno.disponibilidad.segundos_operativos == pytest.approx(6.0)
+    turno.fecha_inicio = t0
+    turno.fecha_cierre = t0 + timedelta(seconds=100)
+    assert services.disponibilidad_pct(turno) == 6.0
+
+
+def test_latido_del_motor_alimenta_la_disponibilidad(turno):
+    services.registrar_estado_motor({"camara": "conectada", "fps": 15})
+    assert services.indicadores_turno(turno)["disponibilidad_pct"] is not None

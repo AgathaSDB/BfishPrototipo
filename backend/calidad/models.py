@@ -371,6 +371,33 @@ class ConfiguracionSistema(models.Model):
         return obj
 
 
+class DisponibilidadTurno(models.Model):
+    """KPI 3: tiempo con la estación de captura operativa dentro de cada turno.
+
+    Se acumula con los latidos del motor de visión (cada 2 s): solo cuenta el
+    tiempo en que la cámara estuvo conectada y el motor respondiendo.
+    """
+
+    turno = models.OneToOneField(
+        LoteTurno,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        db_column="id_turno",
+        related_name="disponibilidad",
+    )
+    segundos_operativos = models.FloatField(default=0.0)
+    ultimo_latido = models.DateTimeField(null=True, blank=True)
+    ultimo_estado = models.CharField(max_length=20, blank=True, default="")
+
+    class Meta:
+        db_table = "disponibilidad_turno"
+        verbose_name = "disponibilidad del turno"
+        verbose_name_plural = "disponibilidad de turnos"
+
+    def __str__(self) -> str:
+        return f"Turno {self.turno_id}: {self.segundos_operativos:.0f} s operativos"
+
+
 class DecisionCorrectiva(models.TextChoices):
     NORMALIZADA = "NORMALIZADA", "Línea normalizada tras ajuste de maquinaria"
     DETENCION = "DETENCION", "Detención preventiva y envío del lote a reproceso"

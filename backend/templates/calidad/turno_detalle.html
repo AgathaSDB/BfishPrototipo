@@ -36,8 +36,9 @@
     <div class="etiqueta">Defectos con imagen de evidencia</div>
   </div>
   <div>
-    <div class="valor {% if indicadores.fallas_camara %}no-cumple{% endif %}">{{ indicadores.fallas_camara }}</div>
-    <div class="etiqueta">Desconexiones de cámara</div>
+    <div class="valor {% if indicadores.disponibilidad_pct is not None %}{% if indicadores.disponibilidad_pct >= 98.5 %}cumple{% else %}no-cumple{% endif %}{% endif %}">
+      {% if indicadores.disponibilidad_pct is not None %}{{ indicadores.disponibilidad_pct }} %{% else %}—{% endif %}</div>
+    <div class="etiqueta">Disponibilidad de la estación ({{ indicadores.fallas_camara }} desconexiones)</div><div class="meta">KPI 3: meta ≥ 98,5 %</div>
   </div>
 </section>
 

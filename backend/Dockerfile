@@ -26,7 +26,7 @@ RUN mkdir -p static/vendor \
          https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/files/barlow-condensed-latin-600-normal.woff2 \
     && DB_ENGINE=sqlite python manage.py collectstatic --noinput
 
-RUN useradd --create-home bfish && mkdir -p /app/buffer /app/logs && chown -R bfish /app
+RUN useradd --create-home bfish && mkdir -p /app/buffer /app/logs /app/media && chown -R bfish /app
 USER bfish
 
 EXPOSE 8000

@@ -16,6 +16,7 @@ x-backend: &backend
   volumes:
     - buffer:/app/buffer
     - logs:/app/logs
+    - media:/app/media
 
 services:
   certificados:
@@ -62,6 +63,7 @@ services:
     volumes:
       - buffer:/app/buffer
       - logs:/app/logs
+      - media:/app/media
       - static:/app/staticfiles
     depends_on:
       db:
@@ -123,5 +125,7 @@ volumes:
   pgdata:
   buffer:
   logs:
+  # Imágenes de evidencia de los filetes defectuosos (las escribe la ingesta y las sirve web).
+  media:
   static:
   certs:

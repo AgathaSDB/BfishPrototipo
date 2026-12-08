@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Restauración desde un respaldo cifrado (RTO objetivo ≤ 4 horas).
 # Uso: scripts/restaurar_bd.sh /var/backups/bfish/bfish_YYYYMMDD_HHMMSS.sql.gz.gpg
+# Si existe bfish_evidencias_YYYYMMDD_HHMMSS.tar.gz.gpg del mismo respaldo,
+# también se restauran las imágenes de evidencia.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,5 +25,12 @@ docker compose exec -T db psql -U "${POSTGRES_USER:-bfish}" -d postgres \
 gpg --batch --decrypt --passphrase-file "$CLAVE" "$ARCHIVO" \
   | gunzip \
   | docker compose exec -T db psql -U "${POSTGRES_USER:-bfish}" -d "${POSTGRES_DB:-bfish}" -q
+EVIDENCIAS="$(dirname "$ARCHIVO")/$(basename "$ARCHIVO" | sed 's/^bfish_/bfish_evidencias_/; s/\.sql\.gz\.gpg$/.tar.gz.gpg/')"
 docker compose start web ingesta
+if [ -f "$EVIDENCIAS" ]; then
+  [ -f "$EVIDENCIAS.sha256" ] && sha256sum -c "$EVIDENCIAS.sha256"
+  gpg --batch --decrypt --passphrase-file "$CLAVE" "$EVIDENCIAS" \
+    | docker compose exec -T web sh -c 'tar -C /app -xzf -'
+  echo "Evidencias restauradas."
+fi
 echo "Restauración completada."

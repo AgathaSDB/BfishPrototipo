@@ -23,6 +23,7 @@ from .anotador import anotar, evidencia_base64
 from .emisor import EmisorHTTP, EmisorTCP
 from .fuentes import FuenteConmutable, especificacion_desde_config
 from .streaming import BufferFotograma, iniciar_en_hilo
+from .telemetria import Telemetria
 
 logger = logging.getLogger("bfish.vision")
 
@@ -101,6 +102,11 @@ def argumentos(argv=None) -> argparse.Namespace:
         default=float(e("VISION_PROB_DEFECTO", "0.05")),
         help="Solo detector simulado: probabilidad de defecto por filete",
     )
+    p.add_argument(
+        "--telemetria",
+        default=e("VISION_TELEMETRIA", ""),
+        help="CSV de telemetría por segundo (FPS, inferencia, CPU, RAM, GPU) para la prueba de estrés",
+    )
     p.add_argument("--mostrar", action="store_true", help="Abrir ventana local de OpenCV")
     return p.parse_args(argv)
 
@@ -141,6 +147,8 @@ def main(argv=None) -> int:
         emisor = EmisorHTTP(args.backend_url, args.token, al_recibir_acuse=al_recibir_acuse)
     emisor.iniciar()
 
+    telemetria = Telemetria(args.telemetria) if args.telemetria else None
+
     activo = {"si": True}
     signal.signal(signal.SIGTERM, lambda *_: activo.update(si=False))
 
@@ -172,7 +180,19 @@ def main(argv=None) -> int:
                     }
                 )
                 ultimo_latido, ultimo_estado_camara = time.monotonic(), camara
+            if telemetria is not None:
+                telemetria.tal_vez_escribir(
+                    fuente=fuente.nombre,
+                    camara=camara,
+                    filetes=filetes,
+                    defectuosos=defectuosos,
+                    cola_envio=emisor.cola.qsize(),
+                    descartados=emisor.descartados,
+                    medir_gpu=args.detector == "yolo",
+                )
             if not ok:
+                if telemetria is not None:
+                    telemetria.registrar(False)
                 continue
 
             alto, ancho = frame.shape[:2]
@@ -192,6 +212,8 @@ def main(argv=None) -> int:
             detecciones = detector.detectar(frame)
             inferencia_ms = (time.perf_counter() - t0) * 1000
             indice += 1
+            if telemetria is not None:
+                telemetria.registrar(True, inferencia_ms)
 
             for resultado in agregador.procesar(detecciones, indice, ts_ms):
                 if resultado.resultado == "Defectuoso" and not args.sin_evidencia:
@@ -247,6 +269,8 @@ def main(argv=None) -> int:
     finally:
         fuente.cerrar()
         emisor.detener()
+        if telemetria is not None:
+            telemetria.cerrar()
         logger.info("Motor detenido. Filetes: %s, defectuosos: %s", filetes, defectuosos)
     return 0
 
