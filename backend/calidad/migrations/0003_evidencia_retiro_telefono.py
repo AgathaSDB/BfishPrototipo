@@ -47,61 +47,73 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(iphone_a_telefono, telefono_a_iphone),
-        migrations.AddField(
-            model_name="registrofilete",
-            name="evidencia",
-            field=models.FileField(
-                blank=True,
-                default="",
-                help_text="Fotograma del filete defectuoso con el defecto marcado (JPEG).",
-                upload_to=calidad.models.ruta_evidencia,
-            ),
-        ),
-        migrations.AddField(
-            model_name="registrofilete",
-            name="latencia_ms",
-            field=models.FloatField(
-                blank=True,
-                help_text="KPI 2: captura en cámara hasta alerta en pantalla (ms).",
-                null=True,
-            ),
-        ),
-        migrations.AddField(
-            model_name="registrofilete",
-            name="retirado_en",
-            field=models.DateTimeField(blank=True, null=True),
-        ),
-        migrations.AddField(
-            model_name="registrofilete",
-            name="retirado_por",
-            field=models.ForeignKey(
-                blank=True,
-                null=True,
-                on_delete=django.db.models.deletion.SET_NULL,
-                related_name="filetes_retirados",
-                to=settings.AUTH_USER_MODEL,
-            ),
-        ),
-        migrations.AddField(
-            model_name="registrofilete",
-            name="tiempo_reaccion_ms",
-            field=models.FloatField(
-                blank=True,
-                help_text="Desde la alerta visual hasta la confirmación del retiro (ms).",
-                null=True,
-            ),
-        ),
-        migrations.AddField(
-            model_name="alerta",
-            name="id_filete",
-            field=models.ForeignKey(
-                blank=True,
-                db_column="id_filete",
-                help_text="Filete que originó la alerta de Defecto Unitario.",
-                null=True,
-                on_delete=django.db.models.deletion.PROTECT,
-                related_name="alertas",
-                to="calidad.registrofilete",
-            ),
+        migrations.CreateModel(
+            name="SeguimientoDefecto",
+            fields=[
+                (
+                    "filete",
+                    models.OneToOneField(
+                        db_column="id_filete",
+                        on_delete=django.db.models.deletion.PROTECT,
+                        primary_key=True,
+                        related_name="seguimiento",
+                        serialize=False,
+                        to="calidad.registrofilete",
+                    ),
+                ),
+                (
+                    "evidencia",
+                    models.FileField(
+                        blank=True,
+                        default="",
+                        help_text="Fotograma del filete con el defecto marcado (JPEG).",
+                        upload_to=calidad.models.ruta_evidencia,
+                    ),
+                ),
+                (
+                    "latencia_ms",
+                    models.FloatField(
+                        blank=True,
+                        help_text="KPI 2: captura en cámara hasta alerta en pantalla (ms).",
+                        null=True,
+                    ),
+                ),
+                ("retirado_en", models.DateTimeField(blank=True, null=True)),
+                (
+                    "tiempo_reaccion_ms",
+                    models.FloatField(
+                        blank=True,
+                        help_text="Desde la alerta visual hasta la confirmación del retiro (ms).",
+                        null=True,
+                    ),
+                ),
+                (
+                    "alerta",
+                    models.OneToOneField(
+                        blank=True,
+                        db_column="id_alerta",
+                        null=True,
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="seguimiento",
+                        to="calidad.alerta",
+                    ),
+                ),
+                (
+                    "retirado_por",
+                    models.ForeignKey(
+                        blank=True,
+                        db_column="retirado_por",
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="retiros",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+            ],
+            options={
+                "verbose_name": "seguimiento de defecto",
+                "verbose_name_plural": "seguimiento de defectos",
+                "db_table": "seguimiento_defecto",
+            },
         ),
     ]

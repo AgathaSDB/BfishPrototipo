@@ -46,16 +46,16 @@
   {% if defectuosos %}
   <ul class="galeria galeria--turno" id="galeria">
     {% for f in defectuosos %}
-    <li class="pieza{% if f.retirado_en %} pieza--retirada{% endif %}">
-      {% if f.evidencia %}
+    <li class="pieza{% if f.seguimiento.retirado_en %} pieza--retirada{% endif %}">
+      {% if f.seguimiento.evidencia %}
       <a class="pieza-foto" href="{% url 'evidencia' f.id_filete %}" target="_blank" rel="noopener" title="Abrir la imagen en tamaño completo">
         <img src="{% url 'evidencia' f.id_filete %}" alt="Filete con {{ f.get_clase_defecto_display|lower }}" loading="lazy">
       </a>
       {% else %}<div class="pieza-foto pieza-foto--vacia">Sin imagen</div>{% endif %}
       <div class="pieza-datos">
         <strong>{{ f.clase_defecto }}</strong> <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}</span>
-        <span class="texto-2">Confianza {% widthratio f.confianza_yolo 1 100 %} %{% if f.latencia_ms %} · alerta en {{ f.latencia_ms|floatformat:0 }} ms{% endif %}</span>
-        <span class="estado-retiro">{% if f.retirado_en %}Retirada por {{ f.retirado_por.username|default:"—" }}{% if f.tiempo_reaccion_ms %} en {{ f.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}Retiro sin confirmar{% endif %}</span>
+        <span class="texto-2">Confianza {% widthratio f.confianza_yolo 1 100 %} %{% if f.seguimiento.latencia_ms %} · alerta en {{ f.seguimiento.latencia_ms|floatformat:0 }} ms{% endif %}</span>
+        <span class="estado-retiro">{% if f.seguimiento.retirado_en %}Retirada por {{ f.seguimiento.retirado_por.username|default:"—" }}{% if f.seguimiento.tiempo_reaccion_ms %} en {{ f.seguimiento.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}Retiro sin confirmar{% endif %}</span>
       </div>
     </li>
     {% endfor %}

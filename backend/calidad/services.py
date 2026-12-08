@@ -35,6 +35,7 @@ from .models import (
     RegistroFilete,
     ResultadoFilete,
     Rol,
+    SeguimientoDefecto,
     TipoAlerta,
     UsuarioRoles,
 )
@@ -285,15 +286,17 @@ def procesar_inferencia(payload: dict) -> dict:
     LoteTurno.objects.filter(pk=turno.pk).update(total_filetes=F("total_filetes") + 1)
 
     alerta_unitaria = None
+    seguimiento = None
     if inf.resultado == ResultadoFilete.DEFECTUOSO:
-        if inf.evidencia:
-            registro.evidencia.save(f"{registro.id_filete}.jpg", ContentFile(inf.evidencia), save=True)
         alerta_unitaria = Alerta.objects.create(
             id_turno=turno,
-            id_filete=registro,
             tipo_alerta=TipoAlerta.DEFECTO_UNITARIO,
             umbral_disparado=inf.confianza_yolo,
         )
+        seguimiento = SeguimientoDefecto(filete=registro, alerta=alerta_unitaria)
+        if inf.evidencia:
+            seguimiento.evidencia.save(f"{registro.id_filete}.jpg", ContentFile(inf.evidencia), save=False)
+        seguimiento.save()
 
     stats = estadisticas_turno(turno)
     alerta_merma = evaluar_merma(turno, stats)
@@ -308,7 +311,7 @@ def procesar_inferencia(payload: dict) -> dict:
         "ts_captura_ms": inf.ts_captura_ms,
         "id_alerta": alerta_unitaria.id_alerta if alerta_unitaria else None,
         "timestamp_captura": inf.timestamp_captura.isoformat(),
-        "evidencia_url": url_evidencia(registro),
+        "evidencia_url": url_evidencia(seguimiento),
         "stats": stats,
     }
     notificar_al_confirmar(evento)
@@ -352,23 +355,31 @@ def evaluar_merma(turno: LoteTurno, stats: dict | None = None) -> Alerta | None:
     return alerta
 
 
-def url_evidencia(filete: RegistroFilete | None) -> str | None:
-    if filete is None or not filete.evidencia:
+def seguimiento_de(filete: RegistroFilete) -> SeguimientoDefecto | None:
+    try:
+        return filete.seguimiento
+    except SeguimientoDefecto.DoesNotExist:
         return None
-    return reverse("evidencia", args=[filete.id_filete])
+
+
+def url_evidencia(seguimiento: SeguimientoDefecto | None) -> str | None:
+    if seguimiento is None or not seguimiento.evidencia:
+        return None
+    return reverse("evidencia", args=[seguimiento.filete_id])
 
 
 def serializar_filete(filete: RegistroFilete) -> dict:
     """Datos de un filete defectuoso para la galería de evidencias y la alerta."""
+    seguimiento = seguimiento_de(filete)
     return {
         "id_filete": str(filete.id_filete),
         "resultado": filete.resultado,
         "clase_defecto": filete.clase_defecto,
         "confianza_yolo": round(filete.confianza_yolo, 3),
         "timestamp_captura": filete.timestamp_captura.isoformat(),
-        "evidencia_url": url_evidencia(filete),
-        "retirado": filete.retirado_en is not None,
-        "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+        "evidencia_url": url_evidencia(seguimiento),
+        "retirado": bool(seguimiento and seguimiento.retirado_en),
+        "tiempo_reaccion_ms": seguimiento.tiempo_reaccion_ms if seguimiento else None,
     }
 
 
@@ -383,8 +394,11 @@ def serializar_alerta(alerta: Alerta) -> dict:
         "usuario": alerta.id_usuario.username if alerta.id_usuario else None,
         "gestionada": medida is not None,
     }
-    if alerta.id_filete_id:
-        datos["filete"] = serializar_filete(alerta.id_filete)
+    if alerta.tipo_alerta == TipoAlerta.DEFECTO_UNITARIO:
+        try:
+            datos["filete"] = serializar_filete(alerta.seguimiento.filete)
+        except SeguimientoDefecto.DoesNotExist:
+            pass
     return datos
 
 
@@ -392,7 +406,7 @@ def alertas_recientes(turno: LoteTurno | None, desde_id: int = 0, limite: int = 
     if turno is None:
         return []
     qs = (
-        turno.alertas.select_related("id_usuario", "medida_correctiva", "id_filete")
+        turno.alertas.select_related("id_usuario", "medida_correctiva", "seguimiento__filete")
         .filter(id_alerta__gt=desde_id)
         .order_by("-id_alerta")[:limite]
     )
@@ -403,7 +417,11 @@ def defectuosos_turno(turno: LoteTurno | None, limite: int | None = 12):
     """Filetes defectuosos más recientes del turno (galería de evidencias)."""
     if turno is None:
         return []
-    qs = turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO).order_by("-timestamp_captura")
+    qs = (
+        turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO)
+        .select_related("seguimiento", "seguimiento__retirado_por")
+        .order_by("-timestamp_captura")
+    )
     return list(qs[:limite] if limite else qs)
 
 
@@ -414,19 +432,18 @@ def indicadores_turno(turno: LoteTurno) -> dict:
     * Tiempo de reacción: alerta visual a confirmación del retiro (meta ≤ 2,0 s).
     * Latencia: captura en cámara a alerta en pantalla (meta < 1,0 s).
     """
-    defectuosos = turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO)
-    agregados = defectuosos.aggregate(
-        total=Count("id_filete"),
-        retirados=Count("id_filete", filter=Q(retirado_en__isnull=False)),
-        con_evidencia=Count("id_filete", filter=~Q(evidencia="")),
+    total = turno.filetes.filter(resultado=ResultadoFilete.DEFECTUOSO).count()
+    seguimientos = SeguimientoDefecto.objects.filter(filete__id_turno=turno)
+    agregados = seguimientos.aggregate(
+        retirados=Count("filete", filter=Q(retirado_en__isnull=False)),
+        con_evidencia=Count("filete", filter=~Q(evidencia="")),
         reaccion=Avg("tiempo_reaccion_ms"),
     )
     latencias = list(
-        turno.filetes.filter(latencia_ms__isnull=False)
+        seguimientos.filter(latencia_ms__isnull=False)
         .order_by("latencia_ms")
         .values_list("latencia_ms", flat=True)
     )
-    total = agregados["total"] or 0
     p95 = latencias[min(len(latencias) - 1, int(round(0.95 * (len(latencias) - 1))))] if latencias else None
     return {
         "defectuosos": total,
@@ -614,9 +631,9 @@ def registrar_latencia(id_filete: str, ts_captura_ms: float, ts_render_ms: float
     """
     latencia = float(ts_render_ms) - float(ts_captura_ms)
     try:
-        RegistroFilete.objects.filter(pk=uuid.UUID(str(id_filete)), latencia_ms__isnull=True).update(
-            latencia_ms=round(latencia, 1)
-        )
+        SeguimientoDefecto.objects.filter(
+            filete_id=uuid.UUID(str(id_filete)), latencia_ms__isnull=True
+        ).update(latencia_ms=round(latencia, 1))
     except ValueError:
         pass
     log_latencia.info(
@@ -638,18 +655,19 @@ TIEMPO_REACCION_MAX_MS = 10 * 60 * 1000
 
 
 @transaction.atomic
-def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) -> RegistroFilete:
+def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) -> SeguimientoDefecto:
     """El operario confirma que retiró de la cinta la pieza defectuosa (Proceso 2, paso 4)."""
     if not usuario.tiene_rol_minimo(Rol.OPERARIO):
         raise PermissionError("La cuenta debe estar habilitada para confirmar retiros.")
     try:
-        filete = RegistroFilete.objects.select_for_update().get(pk=uuid.UUID(str(id_filete)))
+        filete = RegistroFilete.objects.get(pk=uuid.UUID(str(id_filete)))
     except (ValueError, RegistroFilete.DoesNotExist) as exc:
         raise ErrorNegocio("La pieza indicada no existe.") from exc
     if filete.resultado != ResultadoFilete.DEFECTUOSO:
         raise ErrorNegocio("Solo se confirman retiros de piezas defectuosas.")
-    if filete.retirado_en is not None:
-        return filete
+    seguimiento, _ = SeguimientoDefecto.objects.select_for_update().get_or_create(filete=filete)
+    if seguimiento.retirado_en is not None:
+        return seguimiento
     reaccion = None
     if tiempo_reaccion_ms is not None:
         try:
@@ -658,22 +676,22 @@ def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) 
             reaccion = None
         if reaccion is not None and not 0 <= reaccion <= TIEMPO_REACCION_MAX_MS:
             reaccion = None
-    filete.retirado_en = timezone.now()
-    filete.retirado_por = usuario
-    filete.tiempo_reaccion_ms = round(reaccion, 1) if reaccion is not None else None
-    filete.save(update_fields=["retirado_en", "retirado_por", "tiempo_reaccion_ms"])
+    seguimiento.retirado_en = timezone.now()
+    seguimiento.retirado_por = usuario
+    seguimiento.tiempo_reaccion_ms = round(reaccion, 1) if reaccion is not None else None
+    seguimiento.save(update_fields=["retirado_en", "retirado_por", "tiempo_reaccion_ms"])
     auditoria.info(
         "RETIRO_PIEZA filete=%s reaccion_ms=%s usuario=%s",
         filete.id_filete,
-        filete.tiempo_reaccion_ms,
+        seguimiento.tiempo_reaccion_ms,
         usuario.id_usuario,
     )
     notificar_al_confirmar(
         {
             "evento": "retiro",
             "id_filete": str(filete.id_filete),
-            "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+            "tiempo_reaccion_ms": seguimiento.tiempo_reaccion_ms,
             "usuario": usuario.username,
         }
     )
-    return filete
+    return seguimiento

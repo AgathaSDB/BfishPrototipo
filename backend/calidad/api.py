@@ -102,7 +102,7 @@ class RetiroView(APIView):
 
     def post(self, request):
         try:
-            filete = services.registrar_retiro(
+            seguimiento = services.registrar_retiro(
                 request.user, request.data.get("id_filete"), request.data.get("tiempo_reaccion_ms")
             )
         except services.ErrorNegocio as exc:
@@ -111,8 +111,8 @@ class RetiroView(APIView):
             return Response({"error": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         return Response(
             {
-                "id_filete": str(filete.id_filete),
-                "retirado_en": filete.retirado_en.isoformat(),
-                "tiempo_reaccion_ms": filete.tiempo_reaccion_ms,
+                "id_filete": str(seguimiento.filete_id),
+                "retirado_en": seguimiento.retirado_en.isoformat(),
+                "tiempo_reaccion_ms": seguimiento.tiempo_reaccion_ms,
             }
         )

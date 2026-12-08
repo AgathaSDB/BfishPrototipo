@@ -8,6 +8,7 @@ from .models import (
     LoteTurno,
     MedidaCorrectiva,
     RegistroFilete,
+    SeguimientoDefecto,
     UsuarioRoles,
 )
 
@@ -64,3 +65,12 @@ class AlertaAdmin(admin.ModelAdmin):
 
 admin.site.register(ConfiguracionSistema)
 admin.site.register(MedidaCorrectiva)
+
+
+@admin.register(SeguimientoDefecto)
+class SeguimientoDefectoAdmin(admin.ModelAdmin):
+    list_display = ("filete", "alerta", "latencia_ms", "retirado_en", "retirado_por", "tiempo_reaccion_ms")
+    readonly_fields = [f.name for f in SeguimientoDefecto._meta.fields]
+
+    def has_delete_permission(self, request, obj=None):
+        return False

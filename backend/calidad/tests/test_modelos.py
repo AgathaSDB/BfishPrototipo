@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from calidad.models import (
+    Alerta,
     ConfiguracionSistema,
     LoteTurno,
     RegistroFilete,
@@ -27,6 +28,15 @@ def test_tablas_respetan_el_diccionario_de_datos():
         "resultado",
         "clase_defecto",
         "confianza_yolo",
+    }
+    campos_alerta = {f.column for f in Alerta._meta.concrete_fields}
+    assert campos_alerta == {
+        "id_alerta",
+        "id_turno",
+        "id_usuario",
+        "tipo_alerta",
+        "umbral_disparado",
+        "timestamp_alerta",
     }
     campos_turno = {f.column for f in LoteTurno._meta.concrete_fields}
     assert campos_turno == {

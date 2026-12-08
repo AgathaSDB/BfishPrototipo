@@ -21,7 +21,7 @@ from .forms import (
     UmbralesForm,
     UsuarioForm,
 )
-from .models import Alerta, ConfiguracionSistema, LoteTurno, RegistroFilete, TipoAlerta, UsuarioRoles
+from .models import Alerta, ConfiguracionSistema, LoteTurno, SeguimientoDefecto, TipoAlerta, UsuarioRoles
 from .permisos import administrador_requerido, supervisor_requerido
 
 auditoria = logging.getLogger("bfish.auditoria")
@@ -187,11 +187,11 @@ def reportes_view(request):
 @login_required
 def evidencia(request, id_filete):
     """Imagen del filete defectuoso. Requiere sesión (no es un archivo público)."""
-    filete = get_object_or_404(RegistroFilete, pk=id_filete)
-    if not filete.evidencia:
+    seguimiento = get_object_or_404(SeguimientoDefecto, filete_id=id_filete)
+    if not seguimiento.evidencia:
         raise Http404("El filete no tiene evidencia.")
     try:
-        archivo = filete.evidencia.open("rb")
+        archivo = seguimiento.evidencia.open("rb")
     except OSError as exc:
         raise Http404("No se encontró el archivo de evidencia.") from exc
     respuesta = FileResponse(archivo, content_type="image/jpeg")
@@ -205,7 +205,7 @@ def detalle_turno(request, id_turno):
     turno = get_object_or_404(LoteTurno.objects.select_related("id_usuario"), pk=id_turno)
     defectuosos = (
         turno.filetes.filter(resultado="Defectuoso")
-        .select_related("retirado_por")
+        .select_related("seguimiento", "seguimiento__retirado_por")
         .order_by("-timestamp_captura")[:300]
     )
     bitacora = (

@@ -91,8 +91,8 @@
   </div>
   <ul class="galeria" id="galeria">
     {% for f in evidencias %}
-    <li class="pieza{% if f.retirado_en %} pieza--retirada{% endif %}" data-id="{{ f.id_filete }}" data-ts="{{ f.timestamp_captura|date:'c' }}">
-      {% if f.evidencia %}
+    <li class="pieza{% if f.seguimiento.retirado_en %} pieza--retirada{% endif %}" data-id="{{ f.id_filete }}" data-ts="{{ f.timestamp_captura|date:'c' }}">
+      {% if f.seguimiento.evidencia %}
       <button type="button" class="pieza-foto" data-src="{% url 'evidencia' f.id_filete %}" aria-label="Ver la evidencia en grande">
         <img src="{% url 'evidencia' f.id_filete %}" alt="Filete con {{ f.get_clase_defecto_display|lower }}" loading="lazy">
       </button>
@@ -100,7 +100,7 @@
       <div class="pieza-datos">
         <strong>{{ f.clase_defecto }}</strong> <span class="texto-2">{% widthratio f.confianza_yolo 1 100 %} %</span>
         <span class="cuando">{{ f.timestamp_captura|date:"H:i:s" }}</span>
-        <span class="estado-retiro">{% if f.retirado_en %}Retirada{% if f.tiempo_reaccion_ms %} en {{ f.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}<button type="button" class="btn-texto confirmar-retiro">Confirmar retiro</button>{% endif %}</span>
+        <span class="estado-retiro">{% if f.seguimiento.retirado_en %}Retirada{% if f.seguimiento.tiempo_reaccion_ms %} en {{ f.seguimiento.tiempo_reaccion_ms|floatformat:0 }} ms{% endif %}{% else %}<button type="button" class="btn-texto confirmar-retiro">Confirmar retiro</button>{% endif %}</span>
       </div>
     </li>
     {% endfor %}

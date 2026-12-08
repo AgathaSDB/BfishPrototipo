@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from calidad import services
-from calidad.models import Alerta, ConfiguracionSistema, RegistroFilete, TipoAlerta
+from calidad.models import Alerta, ConfiguracionSistema, RegistroFilete, SeguimientoDefecto, TipoAlerta
 
 pytestmark = pytest.mark.django_db
 CLAVE = "ClaveSegura#2026"
@@ -27,13 +27,18 @@ def defectuoso(payload, **extra):
     return RegistroFilete.objects.get(pk=datos["id_filete"])
 
 
+def seguimiento(filete):
+    return SeguimientoDefecto.objects.get(filete=filete)
+
+
 # ----------------------------------------------------------- evidencia
 def test_defectuoso_guarda_evidencia_y_la_vincula_a_la_alerta(turno, payload, settings):
     filete = defectuoso(payload)
-    assert filete.evidencia.name.startswith("evidencias/") and filete.evidencia.name.endswith(".jpg")
-    assert (settings.MEDIA_ROOT / filete.evidencia.name).read_bytes() == JPEG
+    nombre = seguimiento(filete).evidencia.name
+    assert nombre.startswith("evidencias/") and nombre.endswith(f"{filete.id_filete}.jpg")
+    assert (settings.MEDIA_ROOT / nombre).read_bytes() == JPEG
     alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.DEFECTO_UNITARIO)
-    assert alerta.id_filete_id == filete.id_filete
+    assert alerta.seguimiento.filete_id == filete.id_filete
     datos = services.serializar_alerta(alerta)
     assert datos["filete"]["evidencia_url"] == reverse("evidencia", args=[filete.id_filete])
     assert datos["filete"]["retirado"] is False
@@ -47,19 +52,19 @@ def test_evidencia_invalida_no_impide_registrar_el_filete(turno, payload, eviden
     datos = payload("Defectuoso", "Espina", 0.8, evidencia_jpg=evidencia)
     assert services.procesar_inferencia(datos)["registrado"] is True
     filete = RegistroFilete.objects.get(pk=datos["id_filete"])
-    assert not filete.evidencia
-    assert services.url_evidencia(filete) is None
+    assert not seguimiento(filete).evidencia, "la alerta y su seguimiento se registran igual"
+    assert services.url_evidencia(seguimiento(filete)) is None
 
 
 def test_evidencia_demasiado_grande_se_descarta(turno, payload, settings):
     settings.BFISH = {**settings.BFISH, "EVIDENCIA_MAX_BYTES": 100}
-    assert not defectuoso(payload).evidencia
+    assert not seguimiento(defectuoso(payload)).evidencia
 
 
 def test_filete_conforme_no_guarda_evidencia(turno, payload):
     datos = payload(evidencia_jpg=JPEG_B64)
     services.procesar_inferencia(datos)
-    assert not RegistroFilete.objects.get(pk=datos["id_filete"]).evidencia
+    assert not SeguimientoDefecto.objects.filter(filete_id=datos["id_filete"]).exists()
 
 
 def test_evento_de_defecto_lleva_la_url_de_la_evidencia(turno, payload, monkeypatch):
@@ -114,16 +119,15 @@ def test_operario_confirma_el_retiro_con_su_tiempo_de_reaccion(client, operario,
         content_type="application/json",
     )
     assert r.status_code == 200 and r.json()["tiempo_reaccion_ms"] == 1450.0
-    filete.refresh_from_db()
-    assert filete.retirado_en is not None and filete.retirado_por == operario
+    s = seguimiento(filete)
+    assert s.retirado_en is not None and s.retirado_por == operario
     # Confirmar de nuevo no cambia el primer registro.
     client.post(
         reverse("api_retiro"),
         {"id_filete": str(filete.id_filete), "tiempo_reaccion_ms": 9000},
         content_type="application/json",
     )
-    filete.refresh_from_db()
-    assert filete.tiempo_reaccion_ms == 1450.0
+    assert seguimiento(filete).tiempo_reaccion_ms == 1450.0
 
 
 def test_retiro_solo_de_piezas_defectuosas_existentes(client, operario, turno, payload):
@@ -149,8 +153,8 @@ def test_retiro_exige_sesion(client, turno, payload):
 def test_tiempo_de_reaccion_fuera_de_rango_se_ignora(operario, turno, payload):
     filete = defectuoso(payload)
     services.registrar_retiro(operario, filete.id_filete, -5)
-    filete.refresh_from_db()
-    assert filete.retirado_en is not None and filete.tiempo_reaccion_ms is None
+    s = seguimiento(filete)
+    assert s.retirado_en is not None and s.tiempo_reaccion_ms is None
 
 
 # ----------------------------------------------------------- KPI e indicadores
@@ -158,8 +162,7 @@ def test_latencia_se_guarda_en_el_filete(operario, turno, payload):
     filete = defectuoso(payload)
     services.registrar_latencia(str(filete.id_filete), 1000, 1650)
     services.registrar_latencia(str(filete.id_filete), 1000, 5000)  # otra pantalla, más tarde
-    filete.refresh_from_db()
-    assert filete.latencia_ms == 650.0
+    assert seguimiento(filete).latencia_ms == 650.0
 
 
 def test_indicadores_de_aceptacion_del_turno(operario, turno, payload):
@@ -193,7 +196,7 @@ def test_csv_de_trazabilidad_incluye_evidencia_y_retiro(client, supervisor, oper
     r = ingresar(client, supervisor).get(reverse("detalle_turno_csv", args=[turno.id_turno]))
     encabezado, fila = r.content.decode().strip().splitlines()
     assert encabezado.endswith("evidencia;latencia_ms;retirado_en;tiempo_reaccion_ms")
-    assert filete.evidencia.name in fila and fila.endswith(";700")
+    assert seguimiento(filete).evidencia.name in fila and fila.endswith(";700")
 
 
 def test_reporte_resume_los_retiros(client, supervisor, operario, turno, payload):

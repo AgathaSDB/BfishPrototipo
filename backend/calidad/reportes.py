@@ -45,7 +45,10 @@ def turnos_en_rango(desde: date | None, hasta: date | None) -> QuerySet:
         ),
         "n_retirados": Count(
             "filetes",
-            filter=Q(filetes__resultado=ResultadoFilete.DEFECTUOSO, filetes__retirado_en__isnull=False),
+            filter=Q(
+                filetes__resultado=ResultadoFilete.DEFECTUOSO,
+                filetes__seguimiento__retirado_en__isnull=False,
+            ),
             distinct=True,
         ),
     }
@@ -141,7 +144,12 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
             "tiempo_reaccion_ms",
         ]
     )
-    for f in turno.filetes.order_by("timestamp_captura").iterator(chunk_size=2000):
+    filetes = turno.filetes.select_related("seguimiento").order_by("timestamp_captura")
+    for f in filetes.iterator(chunk_size=2000):
+        s = getattr(f, "seguimiento", None)
+        retiro = ""
+        if s and s.retirado_en:
+            retiro = timezone.localtime(s.retirado_en).isoformat(timespec="seconds")
         escritor.writerow(
             [
                 f.id_filete,
@@ -150,10 +158,10 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
                 f.resultado,
                 f.clase_defecto or "",
                 f"{f.confianza_yolo:.4f}",
-                f.evidencia.name if f.evidencia else "",
-                f"{f.latencia_ms:.0f}" if f.latencia_ms is not None else "",
-                timezone.localtime(f.retirado_en).isoformat(timespec="seconds") if f.retirado_en else "",
-                f"{f.tiempo_reaccion_ms:.0f}" if f.tiempo_reaccion_ms is not None else "",
+                s.evidencia.name if s and s.evidencia else "",
+                f"{s.latencia_ms:.0f}" if s and s.latencia_ms is not None else "",
+                retiro,
+                f"{s.tiempo_reaccion_ms:.0f}" if s and s.tiempo_reaccion_ms is not None else "",
             ]
         )
     return salida.getvalue()

@@ -170,12 +170,6 @@ class ClaseDefecto(models.TextChoices):
     DESCOLORACION = "Descoloracion", "Descoloración o manchas de piel"
 
 
-def ruta_evidencia(instancia: "RegistroFilete", nombre: str) -> str:
-    """evidencias/AAAA/MM/DD/<id_filete>.jpg (fecha de captura local)."""
-    fecha = timezone.localtime(instancia.timestamp_captura)
-    return f"evidencias/{fecha:%Y/%m/%d}/{instancia.id_filete}.jpg"
-
-
 class RegistroFilete(models.Model):
     """Entidad Registro_Filete: resultado y metadatos de cada inferencia YOLOv8."""
 
@@ -190,27 +184,6 @@ class RegistroFilete(models.Model):
     resultado = models.CharField(max_length=20, choices=ResultadoFilete.choices)
     clase_defecto = models.CharField(max_length=30, choices=ClaseDefecto.choices, null=True, blank=True)
     confianza_yolo = models.FloatField(validators=[MinValueValidator(0.0), MaxValueValidator(1.0)])
-    # Evidencia y seguimiento del retiro (campos complementarios del prototipo).
-    evidencia = models.FileField(
-        upload_to=ruta_evidencia,
-        blank=True,
-        default="",
-        help_text="Fotograma del filete defectuoso con el defecto marcado (JPEG).",
-    )
-    latencia_ms = models.FloatField(
-        null=True, blank=True, help_text="KPI 2: captura en cámara hasta alerta en pantalla (ms)."
-    )
-    retirado_en = models.DateTimeField(null=True, blank=True)
-    retirado_por = models.ForeignKey(
-        "UsuarioRoles",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="filetes_retirados",
-    )
-    tiempo_reaccion_ms = models.FloatField(
-        null=True, blank=True, help_text="Desde la alerta visual hasta la confirmación del retiro (ms)."
-    )
 
     class Meta:
         db_table = "registro_filete"
@@ -235,10 +208,6 @@ class RegistroFilete(models.Model):
 
     def __str__(self) -> str:
         return f"{self.id_filete} {self.resultado}"
-
-    @property
-    def tiene_evidencia(self) -> bool:
-        return bool(self.evidencia)
 
 
 class TipoAlerta(models.TextChoices):
@@ -266,15 +235,6 @@ class Alerta(models.Model):
         db_column="id_usuario",
         related_name="alertas",
     )
-    id_filete = models.ForeignKey(
-        RegistroFilete,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        db_column="id_filete",
-        related_name="alertas",
-        help_text="Filete que originó la alerta de Defecto Unitario.",
-    )
     tipo_alerta = models.CharField(max_length=30, choices=TipoAlerta.choices)
     umbral_disparado = models.FloatField()
     timestamp_alerta = models.DateTimeField(default=timezone.now)
@@ -293,6 +253,67 @@ class Alerta(models.Model):
 # ---------------------------------------------------------------------------
 # Tablas auxiliares (no forman parte de las 4 entidades del Anexo 5)
 # ---------------------------------------------------------------------------
+
+
+def ruta_evidencia(instancia: "SeguimientoDefecto", nombre: str) -> str:
+    """evidencias/AAAA/MM/DD/<id_filete>.jpg (fecha local de captura)."""
+    fecha = timezone.localtime(instancia.filete.timestamp_captura)
+    return f"evidencias/{fecha:%Y/%m/%d}/{instancia.filete_id}.jpg"
+
+
+class SeguimientoDefecto(models.Model):
+    """Evidencia, latencia de la alerta y retiro de cada filete defectuoso.
+
+    Complementa a Registro_Filete y Alerta sin modificar su diccionario de
+    datos: guarda el fotograma con el defecto marcado (ISO 9001, 7.5), la
+    latencia captura→alerta (KPI 2) y la confirmación del retiro manual por
+    el operario (prueba de aceptación UAT, Tabla 16).
+    """
+
+    filete = models.OneToOneField(
+        RegistroFilete,
+        on_delete=models.PROTECT,
+        primary_key=True,
+        db_column="id_filete",
+        related_name="seguimiento",
+    )
+    alerta = models.OneToOneField(
+        Alerta,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column="id_alerta",
+        related_name="seguimiento",
+    )
+    evidencia = models.FileField(
+        upload_to=ruta_evidencia,
+        blank=True,
+        default="",
+        help_text="Fotograma del filete con el defecto marcado (JPEG).",
+    )
+    latencia_ms = models.FloatField(
+        null=True, blank=True, help_text="KPI 2: captura en cámara hasta alerta en pantalla (ms)."
+    )
+    retirado_en = models.DateTimeField(null=True, blank=True)
+    retirado_por = models.ForeignKey(
+        UsuarioRoles,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="retirado_por",
+        related_name="retiros",
+    )
+    tiempo_reaccion_ms = models.FloatField(
+        null=True, blank=True, help_text="Desde la alerta visual hasta la confirmación del retiro (ms)."
+    )
+
+    class Meta:
+        db_table = "seguimiento_defecto"
+        verbose_name = "seguimiento de defecto"
+        verbose_name_plural = "seguimiento de defectos"
+
+    def __str__(self) -> str:
+        return f"{self.filete_id} {'retirado' if self.retirado_en else 'pendiente'}"
 
 
 class FuenteCamara(models.TextChoices):
