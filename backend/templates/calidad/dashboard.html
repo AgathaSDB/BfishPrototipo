@@ -65,7 +65,7 @@
         <div><span class="punto punto--alerta" aria-hidden="true"></span><span class="cifra" id="kpi-defectuosos">{{ stats.defectuosos|default:0 }}</span><span class="etiqueta">defectuosos</span></div>
       </div>
       <div class="segmentos" aria-hidden="true">
-        <span class="segmento segmento--ok" id="seg-conformes" style="flex-grow: {{ stats.conformes|default:1 }}"></span>
+        <span class="segmento segmento--ok" id="seg-conformes" style="flex-grow: {{ stats.conformes|default:0 }}"></span>
         <span class="segmento segmento--alerta" id="seg-defectuosos" style="flex-grow: {{ stats.defectuosos|default:0 }}"></span>
       </div>
     </div>

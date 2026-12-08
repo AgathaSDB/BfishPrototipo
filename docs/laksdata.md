@@ -32,17 +32,15 @@ python vision\entrenamiento\preparar_laksdata.py --origen "$env:USERPROFILE\Down
 python vision\entrenamiento\aumentar_hematomas.py --dataset datasets\laksdata_yolo --cantidad 150
 
 #    Revisar etiquetas en datasets\laksdata_yolo\vista_previa y vista_previa_hematomas
+#    (en el notebook se guardaron en resultados_modelo\dataset)
 
 # 3. Instalar YOLOv8 + PyTorch (una vez, ~2 GB)
 pip install -r vision\requirements.txt
 
-# 4. Entrenar (CPU: --dispositivo cpu ; GPU NVIDIA: --dispositivo 0)
-python vision\entrenamiento\entrenar.py --data datasets\laksdata_yolo\data.yaml `
-       --modelo yolov8n.pt --epocas 60 --lote 8 --dispositivo cpu --destino vision\modelos\best.pt
-
-# 5. Métricas sobre validación (referenciales, NO son la evidencia del KPI 1)
-python vision\entrenamiento\evaluar.py --pesos vision\modelos\best.pt `
-       --data datasets\laksdata_yolo\data.yaml --split val --dispositivo cpu --salida evidencias\laksdata
+# 4 y 5. Entrenar y evaluar con doble clic (detecta la GPU NVIDIA si existe):
+#    scripts\windows\ENTRENAR_MODELO.cmd   -> vision\modelos\best.pt + resultados_modelo\entrenamiento
+#    scripts\windows\EVALUAR_MODELO.cmd    -> resultados_modelo\evaluacion + KPI 1 en «Reportes»
+#    Las métricas sobre validación son referenciales, NO son la evidencia del KPI 1.
 
 # 6. Probar el prototipo con el modelo y la cámara del teléfono (doble clic)
 scripts\windows\DEMO_TELEFONO.cmd

@@ -68,6 +68,7 @@ def test_pocas_piezas_sobre_el_umbral_quedan_en_observacion(turno, cargar_filete
     merma = tarjeta(services.panel_turno(turno), "merma")
     assert merma["estado"] == services.EN_RIESGO
     assert "desde los 20 filetes (van 5)" in merma["explicacion"]
+    assert services.panel_turno(turno)["estado"]["titulo"] == "Merma en observación"
 
 
 @pytest.mark.parametrize(

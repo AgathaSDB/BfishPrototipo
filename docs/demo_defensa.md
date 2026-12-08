@@ -10,6 +10,7 @@ cada requisito en el prototipo.
 2. En la carpeta del proyecto, haga doble clic en `scripts\windows\DEMO_TELEFONO.cmd` (o
    `DEMO_WEBCAM.cmd` si va a usar la webcam). Se abren dos ventanas (backend y motor de visión) y el navegador.
 3. Tenga a mano filetes o fotos de filetes (en papel o en otra pantalla), con y sin defectos visibles.
+   Sin cámara, `scripts\windows\PRUEBA_VIDEO.cmd` muestra el sistema con un video corto de filetes.
 4. Opcional, para mostrar reportes con historia: `python manage.py poblar_demo --turnos 20` en `backend`.
 
 Usuarios de prueba (contraseña `Bfish2026!`): `operario`, `supervisor`, `admin`.
@@ -20,15 +21,16 @@ Usuarios de prueba (contraseña `Bfish2026!`): `operario`, `supervisor`, `admin`
 |---|---|---|
 | 1 | Ingresar como `supervisor`. | Inicio de sesión, RBAC (ISO 27001 A.5.15 / A.8.2), contraseñas PBKDF2 (A.8.5). |
 | 2 | En «Turno», elegir **Turno A**, marcar la verificación óptica y abrir el turno. | Proceso 1: apertura del lote/turno (Lote_Turno). |
-| 3 | Mostrar el video en vivo con las cajas de YOLOv8 y el identificador de cada pieza. | Caso de uso Ver Streaming; YOLOv8 + ByteTrack; captura en RAM con OpenCV. |
+| 3 | Mostrar el video en vivo con las cajas de YOLOv8 y la franja de estado («Línea lista»). | Caso de uso Ver Streaming; YOLOv8 + ByteTrack; captura en RAM con OpenCV. |
 | 4 | Poner un filete con defecto frente a la cámara 1–2 s. | Proceso 2: inferencia → Registro_Filete con `confianza_yolo` → **alerta visual «Retirar pieza»** con la foto, la cuenta regresiva de 3 s y la latencia (KPI 2 < 1 s). |
 | 5 | Presionar **«Pieza retirada»**. | Segregación manual; tiempo de reacción del operario (UAT ≤ 2,0 s). |
 | 6 | Mostrar la **galería «Evidencia de defectos»** y abrir una imagen. | Trazabilidad e información documentada (ISO 9001 cl. 7.5 y 8.7). |
 | 7 | Mostrar un filete sin defectos y retirarlo de la imagen. | Pieza conforme: se cuenta una sola vez al salir (error de conteo < 1 %). |
+| 7b | Bajar a «Indicadores del turno» y abrir «¿Cómo se calcula?» en una tarjeta. | KPI 2, 3 y 4 y la prueba UAT explicados con su meta y su fórmula. |
 | 8 | Cambiar de cámara en el panel «Cámara» (teléfono ↔ webcam). | Continuidad operativa: cambio en vivo y reconexión cada 3 s. |
 | 9 | En **Umbrales**, bajar la confianza mínima (p. ej. 0,40) y guardar. | Caso de uso Ajustar Umbrales; auditoría con usuario y hora (A.8.15). |
 | 10 | En Umbrales, fijar «Filetes mínimos para evaluar merma» en 5 (en planta son 20) y pasar 5 piezas con al menos un defecto. | Proceso 3: **alerta de merma crítica** y registro de la medida correctiva (normalizar o detener y enviar a reproceso). |
-| 11 | En **Reportes**, abrir un turno → **trazabilidad del turno**. | Caso de uso Consultar Reportes: indicadores (merma, retiro, reacción, latencia p95, disponibilidad), evidencias y bitácora. |
+| 11 | En **Reportes**, mostrar «Merma por turno» y «Precisión del modelo» (KPI 1); luego abrir un turno → **trazabilidad del turno** con la evolución de la merma. | Caso de uso Consultar Reportes: indicadores (merma, retiro, reacción, latencia p95, disponibilidad), evidencias y bitácora. |
 | 12 | Exportar **PDF** y **CSV**. | Reportes en < 3 s (prueba de estrés). |
 | 13 | Ingresar como `operario` y mostrar que no ve Umbrales, Reportes ni Usuarios. | Herencia de roles y bloqueo de accesos no autorizados. |
 | 14 | Ingresar como `admin` → **Usuarios**: crear o desactivar una cuenta. | Caso de uso Gestionar Usuarios. |

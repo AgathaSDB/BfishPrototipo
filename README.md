@@ -63,6 +63,27 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
 
 Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File scripts\windows\instalar.ps1 -ConYolo`.
 
+### Lanzadores de Windows (doble clic en `scripts\windows\`)
+
+| Archivo | Para qué sirve |
+|---|---|
+| `DEMO_TELEFONO.cmd` | Inicia la demo con la cámara del teléfono (DroidCam); pide la IP o usa la última |
+| `DEMO_WEBCAM.cmd` | Inicia la demo con la webcam del computador |
+| `PRUEBA_VIDEO.cmd` | Demo sin cámara, con `vision\videos\prueba_defectos.mp4` |
+| `DETENER_DEMO.cmd` | Detiene el backend y el motor de visión |
+| `ACTUALIZAR.cmd` | Descarga la última versión desde GitHub |
+| `ENTRENAR_MODELO.cmd` / `EVALUAR_MODELO.cmd` | Reentrena o evalúa YOLOv8 (resultados en `resultados_modelo\`) |
+
+### Carpetas locales que no van a GitHub
+
+| Carpeta | Contenido |
+|---|---|
+| `datasets\laksdata_yolo\` | Imágenes y etiquetas para entrenar |
+| `vision\modelos\` | `best.pt` (modelo en uso), `best_sin_aumento.pt` y `metricas.json` (KPI 1) |
+| `resultados_modelo\` | Curvas, matrices de confusión y evaluación del modelo (evidencia para la tesis) |
+| `backend\db.sqlite3`, `backend\media\`, `backend\logs\` | Base de datos de la demo, fotos de evidencia y bitácoras |
+| `vision\videos\`, `vision\logs\` | Video de prueba y telemetría del motor |
+
 ## Opción A — Demo local sin Docker (recomendada para probar con el teléfono)
 
 Requisitos: Python 3.12 y Git. Usa SQLite y comunicación HTTP para no instalar PostgreSQL ni Redis.
@@ -179,6 +200,9 @@ Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras
 * **Alerta de Defecto Unitario:** por cada filete defectuoso → panel rojo «Retirar pieza» sobre el video, con
   el fotograma de evidencia, la cuenta regresiva (3,0 s de tránsito − latencia medida) y el botón
   «Pieza retirada», que registra el tiempo de reacción del operario. También se muestra si el WebSocket cae.
+* **Panel didáctico:** la franja de estado dice en una frase cómo está la línea (en control, cerca del
+  límite, merma crítica o detenida) y cuatro tarjetas explican cada indicador (merma, rapidez de la alerta,
+  retiro de piezas y disponibilidad) con su valor, su meta, un medidor y «¿Cómo se calcula?».
 * **Evidencia de defectos:** el motor envía un JPEG del filete con el defecto marcado; se guarda en
   `media/evidencias/AAAA/MM/DD/<id_filete>.jpg`, se ve en la galería del Dashboard y en la trazabilidad del
   turno, y solo se entrega con sesión iniciada.

@@ -943,6 +943,15 @@ def estado_linea(turno: LoteTurno | None, stats: dict | None, tarjetas: list[dic
             ),
         }
     if merma["estado"] == EN_RIESGO:
+        minimo = ConfiguracionSistema.actual().min_filetes_merma
+        if total < minimo:
+            return {
+                "nivel": "aviso",
+                "titulo": "Merma en observación",
+                "detalle": (
+                    f"La merma va en {merma['valor']} %, pero se evalúa desde los {minimo} filetes. {resumen}"
+                ),
+            }
         return {
             "nivel": "aviso",
             "titulo": "Merma cerca del límite",

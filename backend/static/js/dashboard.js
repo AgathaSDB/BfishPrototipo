@@ -19,7 +19,7 @@
     $("kpi-total").textContent = stats.total;
     $("kpi-conformes").textContent = stats.conformes;
     $("kpi-defectuosos").textContent = stats.defectuosos;
-    $("seg-conformes").style.flexGrow = stats.total ? stats.conformes : 1;
+    $("seg-conformes").style.flexGrow = stats.conformes;
     $("seg-defectuosos").style.flexGrow = stats.defectuosos;
     umbralMerma = stats.umbral_merma;
     if (stats.por_clase) pintarBarras(stats.por_clase);
