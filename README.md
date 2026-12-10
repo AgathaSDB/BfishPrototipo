@@ -68,7 +68,6 @@ Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File
 | Archivo | Para qué sirve |
 |---|---|
 | `DEMO_TELEFONO.cmd` | Inicia la demo con la cámara del teléfono (DroidCam); pide la IP o usa la última |
-| `DEMO_TELEFONO_USB.cmd` | Demo con el teléfono Android conectado por cable USB (DroidCam + adb en `herramientas\adb\`, Depuración USB activada) |
 | `DEMO_WEBCAM.cmd` | Inicia la demo con la webcam del computador |
 | `PRUEBA_VIDEO.cmd` | Demo sin cámara, con `vision\videos\prueba_defectos.mp4` |
 | `DETENER_DEMO.cmd` | Detiene el backend y el motor de visión |
