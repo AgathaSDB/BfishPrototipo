@@ -12,7 +12,7 @@ set DJANGO_DEBUG=true
 set PY="%CD%\.venv\Scripts\python.exe"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\windows\postgres.ps1"
 if errorlevel 1 exit /b 1
-docker exec bfish-postgres psql -U bfish -d bfish -tAc "SELECT 1 FROM pg_database WHERE datname='bfish_pruebas'" | find "1" >nul || docker exec bfish-postgres createdb -U bfish bfish_pruebas
+docker exec bfish-postgres createdb -U bfish bfish_pruebas 2>nul
 for %%D in (CP-02 CP-03) do if not exist evidencias\%%D mkdir evidencias\%%D
 cd backend
 echo [1/6] Migraciones en bfish_pruebas
