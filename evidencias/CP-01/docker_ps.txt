@@ -1,0 +1,3 @@
+﻿bfish-postgres | postgres:16-alpine | Up 31 seconds (healthy)
+proyecto-matomo-matomo-app-1 | matomo:latest | Up 53 minutes
+proyecto-matomo-matomo-db-1 | mariadb:10.11 | Up 53 minutes

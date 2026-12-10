@@ -1,0 +1,63 @@
+Fecha: 10/12/2026 11:29:51.93 
+==== Sistema operativo 
+
+
+Caption        : Microsoft Windows 11 Home
+Version        : 10.0.26300
+OSArchitecture : 64 bits
+
+
+
+
+
+Name                      : 12th Gen Intel(R) Core(TM) i5-12450H
+NumberOfCores             : 8
+NumberOfLogicalProcessors : 12
+
+
+
+RAM_GB: 31.7
+==== GPU (nvidia-smi) 
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce GTX 1650, 581.83, 4096 MiB
+==== Docker 
+Cliente 29.1.2 / Servidor 29.1.2
+Docker Compose version v2.40.3-desktop.1
+bfish-postgres Up 49 minutes (healthy)
+proyecto-matomo-matomo-app-1 Up 51 minutes
+proyecto-matomo-matomo-db-1 Up 51 minutes
+==== Python y paquetes 
+Python 3.12.10
+Django 5.2.19
+DRF 3.16.1
+Channels 4.3.2
+OpenCV 5.1.0
+Ultralytics 8.4.226
+PyTorch 2.6.0+cu124 CUDA 12.4 GPU disponible True
+WARNING: Package(s) not found: flake8, locust
+Name: coverage
+Version: 7.18.0
+Summary: Code coverage measurement for Python
+Home-page: https://github.com/coveragepy/coveragepy
+Author: Ned Batchelder and many others
+Author-email: ned@nedbatchelder.com
+License: Apache-2.0
+Location: C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages
+Requires: 
+Required-by: pytest-cov
+---
+Name: ruff
+Version: 0.17.6
+Summary: An extremely fast Python linter and code formatter, written in Rust.
+Home-page: https://docs.astral.sh/ruff
+Author: 
+Author-email: "Astral Software Inc." <hey@astral.sh>
+License-Expression: MIT
+Location: C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages
+Requires: 
+Required-by: 
+==== PostgreSQL (contenedor bfish-postgres) 
+PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+imagen=postgres:16-alpine salud=healthy reinicio=unless-stopped
+==== Git 
+c429594 Pruebas adaptadas a Windows + Docker Desktop, sin Ubuntu, Nginx ni HTTPS

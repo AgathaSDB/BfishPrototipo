@@ -1,0 +1,47 @@
+﻿{
+    "caso":  "CP-01",
+    "fecha":  "2026-12-10T11:31:39",
+    "equipo":  "NALA",
+    "servicios_detenidos_antes":  true,
+    "otros_contenedores":  "proyecto-matomo-matomo-app-1, proyecto-matomo-matomo-db-1",
+    "metodo_parada":  "solo servicios del prototipo (Docker Desktop sigue activo por otros contenedores: proyecto-matomo-matomo-app-1, proyecto-matomo-matomo-db-1)",
+    "metodo_arranque":  "Docker Desktop ya activo",
+    "t0":  "11:31:06.887",
+    "segundos":  {
+                     "docker":  0.6,
+                     "postgres_healthy":  4.8,
+                     "backend_salud_200":  13.1,
+                     "motor_vision_salud_200":  17
+                 },
+    "servicios_ok":  {
+                         "docker":  true,
+                         "postgres":  true,
+                         "backend":  true,
+                         "motor_vision":  true
+                     },
+    "servicios_saludables_pct":  100,
+    "todos_en_60s":  true,
+    "http_login":  {
+                       "solicitudes":  30,
+                       "http_200":  30,
+                       "ms_promedio":  23.2,
+                       "ms_p95":  42,
+                       "ms_max":  77,
+                       "ms_primera":  77,
+                       "sobre_200ms":  0
+                   },
+    "http_api_salud":  {
+                           "solicitudes":  30,
+                           "http_200":  30,
+                           "ms_promedio":  51.6,
+                           "ms_p95":  68.9,
+                           "ms_max":  71.6,
+                           "ms_primera":  55.2,
+                           "sobre_200ms":  0
+                       },
+    "contenedor_postgres":  "imagen=postgres:16-alpine estado=running salud=healthy reinicio=unless-stopped",
+    "postgres_version":  "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "docker_version":  "Cliente 29.1.2 / Servidor 29.1.2",
+    "entorno":  "Windows + Docker Desktop (PostgreSQL 16), Django y motor de vision por HTTP",
+    "criterio":  "100 % de servicios saludables en \u003c= 60 s y HTTP 200 del Dashboard en \u003c 200 ms"
+}

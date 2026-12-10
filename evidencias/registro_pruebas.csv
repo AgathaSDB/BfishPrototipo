@@ -1,1 +1,2 @@
 ID;fecha_hora;ejecutor;criterio;resultado_obtenido;estado;archivo_evidencia
+CP-01;10-12-2026 11:31;Claude (asistente IA) en el notebook del equipo, a pedido de Agatha Díaz;100 % de servicios saludables en 60 s o menos y HTTP 200 del Dashboard en menos de 200 ms (criterio adaptado: HTTP, sin Nginx ni TLS);4 de 4 servicios saludables a los 17,0 s, /login/ 30 de 30 con HTTP 200, promedio 23,2 ms, p95 42,0 ms, máximo 77,0 ms;Aprobado;evidencias/CP-01/resumen_20261210_113058.json
