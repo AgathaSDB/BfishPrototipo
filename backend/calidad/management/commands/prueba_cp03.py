@@ -158,7 +158,7 @@ class Command(BaseCommand):
                 }
             )
             if lote == 1:
-                self._evidencia_alerta(salida, turno, evento_alerta)
+                self._evidencia_alerta(salida / f"alerta_merma{sufijo}.txt", turno, evento_alerta)
             services.cerrar_turno(turno, supervisor)
         tiempos_csv.close()
         async_to_sync(capa.group_discard)(services.GRUPO_LINEA, canal)
@@ -192,7 +192,7 @@ class Command(BaseCommand):
             json.dumps({k: v for k, v in resumen.items() if k != "detalle_lotes"}, ensure_ascii=False)
         )
 
-    def _evidencia_alerta(self, salida: Path, turno: LoteTurno, evento: dict | None) -> None:
+    def _evidencia_alerta(self, archivo: Path, turno: LoteTurno, evento: dict | None) -> None:
         consulta = (
             "SELECT id_alerta, id_turno, id_filete, tipo_alerta, valor_detectado, umbral_disparado, "
             "estado, timestamp_alerta "
@@ -210,4 +210,4 @@ class Command(BaseCommand):
             "Evento recibido en el grupo de Channels del Dashboard (I_Alertas_TiempoReal):",
             json.dumps(evento, indent=2, ensure_ascii=False, default=str) if evento else "  (ninguno)",
         ]
-        (salida / "alerta_merma.txt").write_text("\n".join(texto) + "\n", encoding="utf-8")
+        archivo.write_text("\n".join(texto) + "\n", encoding="utf-8")
