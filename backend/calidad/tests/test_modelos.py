@@ -235,6 +235,8 @@ def test_auditoria_solo_admite_inserciones(config):
         fila.save()
     with pytest.raises(ValidationError):
         fila.delete()
+    if connection.vendor != "postgresql":
+        return  # los disparadores existen solo en PostgreSQL (BUG-02)
     # También por SQL directo (disparadores de la migración 0002).
     with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
         cursor.execute("UPDATE auditoria_cambio SET accion = 'Modificar'")

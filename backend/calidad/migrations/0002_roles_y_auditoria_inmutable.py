@@ -1,7 +1,10 @@
 """Carga los tres roles de la Tabla 4 y protege Auditoria_Cambio contra cambios.
 
-Los disparadores hacen que la tabla admita solo inserciones (Anexo 8): un
-UPDATE o DELETE falla aunque se ejecute por SQL directo, fuera de Django.
+En PostgreSQL, la base del sistema, los disparadores hacen que la tabla admita
+solo inserciones (Anexo 8): un UPDATE o DELETE falla aunque se ejecute por SQL
+directo, fuera de Django. En SQLite (pruebas locales y respaldo de la demo) no se
+crean, porque Django limpia esa base con DELETE entre pruebas (BUG-02); ahí rige
+la protección del modelo AuditoriaCambio.
 """
 
 from django.db import migrations
@@ -35,19 +38,6 @@ DROP TRIGGER IF EXISTS auditoria_cambio_sin_delete ON auditoria_cambio;
 DROP FUNCTION IF EXISTS auditoria_cambio_solo_insercion();
 """
 
-SQL_SQLITE = [
-    "CREATE TRIGGER auditoria_cambio_sin_update BEFORE UPDATE ON auditoria_cambio "
-    f"BEGIN SELECT RAISE(ABORT, '{MENSAJE}'); END;",
-    "CREATE TRIGGER auditoria_cambio_sin_delete BEFORE DELETE ON auditoria_cambio "
-    f"BEGIN SELECT RAISE(ABORT, '{MENSAJE}'); END;",
-]
-
-SQL_SQLITE_REVERSA = [
-    "DROP TRIGGER IF EXISTS auditoria_cambio_sin_update;",
-    "DROP TRIGGER IF EXISTS auditoria_cambio_sin_delete;",
-]
-
-
 def cargar_roles(apps, schema_editor):
     Rol = apps.get_model("calidad", "Rol")
     for nombre, descripcion in ROLES:
@@ -55,21 +45,13 @@ def cargar_roles(apps, schema_editor):
 
 
 def crear_disparadores(apps, schema_editor):
-    vendor = schema_editor.connection.vendor
-    if vendor == "postgresql":
+    if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(SQL_POSTGRES)
-    elif vendor == "sqlite":
-        for sentencia in SQL_SQLITE:
-            schema_editor.execute(sentencia)
 
 
 def borrar_disparadores(apps, schema_editor):
-    vendor = schema_editor.connection.vendor
-    if vendor == "postgresql":
+    if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(SQL_POSTGRES_REVERSA)
-    elif vendor == "sqlite":
-        for sentencia in SQL_SQLITE_REVERSA:
-            schema_editor.execute(sentencia)
 
 
 class Migration(migrations.Migration):
