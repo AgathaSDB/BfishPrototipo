@@ -37,3 +37,6 @@ datasets/
 .DS_Store
 .idea/
 .vscode/
+
+# Herramientas externas descargadas en el notebook (adb para el teléfono por USB)
+herramientas/
