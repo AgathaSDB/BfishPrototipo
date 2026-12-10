@@ -111,8 +111,15 @@ if ($ConYolo) {
 Paso "Descargando Bootstrap y la tipografia"
 Ejecutar $VPy @("scripts\descargar_estaticos.py")
 
-Paso "Creando base de datos SQLite, usuarios demo e historial de ejemplo"
-$env:DB_ENGINE = "sqlite"
+Paso "Creando base de datos PostgreSQL 16 (Docker), usuarios demo e historial de ejemplo"
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "postgres.ps1")
+if ($LASTEXITCODE -eq 0) {
+    $env:DB_ENGINE = "postgres"
+    $env:POSTGRES_HOST = "127.0.0.1"
+} else {
+    Write-Host "Sin Docker: la demo usara SQLite (iniciar_demo.ps1 -BaseDatos sqlite)." -ForegroundColor Yellow
+    $env:DB_ENGINE = "sqlite"
+}
 $env:DJANGO_DEBUG = "true"
 Push-Location backend
 Ejecutar $VPy @("manage.py", "migrate", "--noinput")

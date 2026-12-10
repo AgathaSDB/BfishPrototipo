@@ -82,7 +82,7 @@ Para instalar también YOLOv8/PyTorch: `powershell -ExecutionPolicy Bypass -File
 | `datasets\laksdata_yolo\` | Imágenes y etiquetas para entrenar |
 | `vision\modelos\` | `best.pt` (modelo en uso), `best_sin_aumento.pt` y `metricas.json` (KPI 1) |
 | `resultados_modelo\` | Curvas, matrices de confusión y evaluación del modelo (evidencia para la tesis) |
-| `backend\db.sqlite3`, `backend\media\`, `backend\logs\` | Base de datos de la demo, fotos de evidencia y bitácoras |
+| Contenedor Docker `bfish-postgres` (volumen `bfish-bd_bfish_pgdata`), `backend\media\`, `backend\logs\` | Base de datos PostgreSQL 16 de la demo (`docker-compose.bd.yml`, la levantan solos los lanzadores), fotos de evidencia y bitácoras. Sin Docker: `iniciar_demo.ps1 -BaseDatos sqlite` |
 | `vision\videos\`, `vision\logs\` | Video de prueba y telemetría del motor |
 
 ## Opción A — Demo local sin Docker (recomendada para probar con el teléfono)

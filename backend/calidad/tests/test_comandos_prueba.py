@@ -42,3 +42,14 @@ def test_prueba_integridad_sin_huerfanos(turno, cargar_filetes, tmp_path):
     texto = (tmp_path / "integridad_referencial.txt").read_text(encoding="utf-8")
     assert "Total de registros huérfanos: 0" in texto
     assert "registro_filete.id_turno -> lote_turno" in texto
+
+
+def test_preparar_demo_no_duplica_datos():
+    from calidad.models import LoteTurno, Usuario
+
+    salida = StringIO()
+    call_command("preparar_demo", turnos=2, stdout=salida)
+    call_command("preparar_demo", turnos=2, stdout=StringIO())
+    assert Usuario.objects.count() == 3 and LoteTurno.objects.count() == 2
+    texto = salida.getvalue()
+    assert "Motor de base de datos:" in texto and "auditoria_cambio: 1 filas" in texto

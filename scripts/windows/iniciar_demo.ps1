@@ -13,6 +13,7 @@
   Doble clic: scripts\windows\DEMO_TELEFONO.cmd o scripts\windows\DEMO_WEBCAM.cmd
     ... -ProbDefecto 0.1                           # mas defectos en la simulacion
     ... -Detector yolo -Pesos vision\modelos\best.pt   # cuando tengan el modelo entrenado
+    ... -BaseDatos sqlite                          # sin Docker (por defecto: PostgreSQL 16 en Docker)
 #>
 param(
     [string]$Fuente = "auto",
@@ -21,6 +22,7 @@ param(
     [ValidateSet("simulado", "yolo")][string]$Detector = "simulado",
     [string]$Pesos = "modelos\best.pt",
     [double]$ProbDefecto = 0.05,
+    [ValidateSet("postgres", "sqlite")][string]$BaseDatos = "postgres",
     [switch]$Mostrar
 )
 
@@ -37,7 +39,18 @@ if (-not (Test-Path $VPy)) {
 
 # Variables de entorno de la demo: se definen en este proceso y las ventanas
 # hijas las heredan (pasarlas dentro de -Command perdia las comillas en Windows).
-$env:DB_ENGINE = "sqlite"
+$env:DB_ENGINE = $BaseDatos
+if ($BaseDatos -eq "postgres") {
+    # PostgreSQL 16 en Docker (docker-compose.bd.yml), como en la Capa 4 del informe.
+    $env:POSTGRES_HOST = "127.0.0.1"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "postgres.ps1")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "La demo no se inicio porque PostgreSQL no esta disponible." -ForegroundColor Red
+        Read-Host "Presione Enter para cerrar"
+        exit 1
+    }
+}
 $env:DJANGO_DEBUG = "true"
 $env:STREAM_URL = "http://localhost:8001/stream.mjpg"
 
@@ -52,6 +65,8 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 & $VPy manage.py migrate --noinput | Out-Null
+# Base nueva (por ejemplo, la primera vez con PostgreSQL): usuarios demo e historial.
+& $VPy manage.py preparar_demo
 if ($Camara -ne "") {
     $argsCamara = @("manage.py", "configurar_camara", "--fuente", $Camara)
     if ($TelefonoIp -ne "") { $argsCamara += @("--direccion", $TelefonoIp) }

@@ -1,0 +1,34 @@
+# PostgreSQL 16 para la demo local en el notebook (Windows + Docker Desktop).
+#
+# Solo levanta la base de datos del sistema (Capa 4 del informe). El backend
+# Django y el motor de visión siguen corriendo en el entorno virtual de
+# Windows para usar la GPU. El puerto se publica solo en 127.0.0.1.
+#
+# Uso: docker compose -f docker-compose.bd.yml up -d
+# Lo hacen solos los lanzadores scripts\windows\DEMO_*.cmd y REINICIAR_DATOS_DEMO.cmd.
+
+name: bfish-bd
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: bfish-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-bfish}
+      POSTGRES_USER: ${POSTGRES_USER:-bfish}
+      # Credencial de la demo local (la misma que usa settings.py por defecto).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bfish}
+      TZ: America/Santiago
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - bfish_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  bfish_pgdata:
