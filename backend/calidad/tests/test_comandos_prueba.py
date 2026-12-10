@@ -1,6 +1,7 @@
 """Los comandos del plan de pruebas (CP-02, CP-03 e integridad) funcionan sobre una base de prueba."""
 
 import json
+import re
 from io import StringIO
 
 import pytest
@@ -26,7 +27,10 @@ def test_prueba_cp03_detecta_la_alerta_y_el_evento_ws(config, tmp_path):
     assert resumen["lotes_con_alerta"] == 1 and resumen["registro_alerta_por_lote"] == [28]
     assert resumen["lotes_con_evento_ws"] == 1
     assert (tmp_path / "tiempos_escritura.csv").read_text(encoding="utf-8").count("\n") == 31
-    assert "| Merma | 3.57 | 2.00 | Activa |" in (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
+    # SQLite devuelve el umbral NUMERIC 2.00 como 2; PostgreSQL como 2.00 (BUG-03).
+    texto = (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
+    fila = re.search(r"\| Merma \| ([\d.]+) \| ([\d.]+) \| Activa \|", texto)
+    assert fila and float(fila.group(1)) == 3.57 and float(fila.group(2)) == 2.0
 
 
 def test_prueba_cp03_por_lotes(config, tmp_path):
