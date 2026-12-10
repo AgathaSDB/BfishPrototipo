@@ -1,0 +1,22 @@
+CP-02 ejecutado el 10-12-2026 11:45:41
+Motor de base de datos: postgresql bfish_pruebas
+Umbrales iniciales: confianza=0.61 merma=2.5 %
+Modificación solicitada: {"umbral_confianza": 0.62, "umbral_merma_pct": 2.4, "min_filetes_merma": 20}
+
+[Operario cp02_operario, id_usuario=1] POST /umbrales/ -> HTTP 403
+  Umbrales después del intento: id_config=1 confianza=0.61 merma=2.5 %
+  ¿Sin cambios? Sí
+
+[Supervisor cp02_supervisor, id_usuario=2] POST /umbrales/ -> HTTP 302 (redirección a /umbrales/)
+  Umbrales después: id_config=2 confianza=0.62 merma=2.4 %
+  ¿Persistido? Sí; id_usuario=2
+
+Consulta SQL sobre auditoria_cambio:
+SELECT a.id_auditoria, a.fecha_hora, a.id_usuario, u.username, r.nombre_rol, a.entidad_afectada, a.id_registro, a.accion, a.valor_anterior, a.valor_nuevo FROM auditoria_cambio a JOIN usuario u ON u.id_usuario = a.id_usuario JOIN rol r ON r.id_rol = u.id_rol WHERE a.entidad_afectada = ? AND a.fecha_hora >= ? ORDER BY a.id_auditoria
+  33 | 2026-12-10 14:45:42.474470+00:00 | 2 | cp02_supervisor | Supervisor de Calidad | Configuracion_Umbral | 2 | Modificar | {"id_config": 1, "umbral_confianza": 0.61, "umbral_merma_pct": 2.5} | {"id_config": 2, "umbral_confianza": 0.62, "umbral_merma_pct": 2.4}
+
+Bitácora C:\Users\agath\BfishPrototipo\backend\logs\auditoria.log (cambios de umbral del supervisor de prueba):
+  2026-12-10 11:38:25,469 INFO bfish.auditoria AUDITORIA id=1 entidad=Configuracion_Umbral registro=1 accion=Crear usuario=2 anterior=None nuevo={'id_config': 1, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5}
+  2026-12-10 11:45:42,481 INFO bfish.auditoria AUDITORIA id=33 entidad=Configuracion_Umbral registro=2 accion=Modificar usuario=2 anterior={'id_config': 1, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5} nuevo={'id_config': 2, 'umbral_confianza': 0.62, 'umbral_merma_pct': 2.4}
+
+Resultado CP-02 (escenario RBAC): CUMPLE

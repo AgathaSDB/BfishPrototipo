@@ -1,0 +1,2986 @@
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+....................EEEEEEEFEEE.EEE..                                    [100%]
+=================================== ERRORS ====================================
+_______ ERROR at teardown of test_prueba_cp02_genera_evidencia_y_cumple _______
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62AEFEC0>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62AEFEC0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86180>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62A048F0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86180>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_prueba_cp02_genera_evidencia_y_cumple>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62A048F0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+---------------------------- Captured stderr setup ----------------------------
+2026-12-10 12:52:31,855 INFO bfish.auditoria AUDITORIA id=1 entidad=Configuracion_Umbral registro=1 accion=Crear usuario=1 anterior=None nuevo={'id_config': 1, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0}
+----------------------------- Captured log setup ------------------------------
+INFO     bfish.auditoria:services.py:122 AUDITORIA id=1 entidad=Configuracion_Umbral registro=1 accion=Crear usuario=1 anterior=None nuevo={'id_config': 1, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0}
+---------------------------- Captured stderr call -----------------------------
+2026-12-10 12:52:37,258 INFO bfish.auditoria AUDITORIA id=2 entidad=Configuracion_Umbral registro=2 accion=Modificar usuario=3 anterior={'id_config': 1, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0} nuevo={'id_config': 2, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5}
+------------------------------ Captured log call ------------------------------
+WARNING  django.request:log.py:293 Forbidden (Permission denied): /umbrales/
+Traceback (most recent call last):
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\backend\calidad\permisos.py", line 20, in envoltura
+    raise PermissionDenied("Su perfil no tiene acceso a esta función.")
+django.core.exceptions.PermissionDenied: Su perfil no tiene acceso a esta función.
+INFO     bfish.auditoria:services.py:122 AUDITORIA id=2 entidad=Configuracion_Umbral registro=2 accion=Modificar usuario=3 anterior={'id_config': 1, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0} nuevo={'id_config': 2, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5}
+_____ ERROR at setup of test_prueba_cp03_detecta_la_alerta_y_el_evento_ws _____
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D78FBBE30>
+sql = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (%s, %s, %s, %s, %s, %s) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$Ne7znPAESIdwYHtw6JI5xs$3r3OQRf1nv2IDSSsL3FzCvxO0x7UsgvSMsMJiJGyaUg=', True, '2026-12-10 15:52:38.864356')
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D78FBBE30>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A869F0>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$Ne7znPAESIdwYHtw6JI5xs$3r3OQRf1nv2IDSSsL3FzCvxO0x7UsgvSMsMJiJGyaUg=', True, '2026-12-10 15:52:38.864356')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       sqlite3.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+fixturedef = <FixtureDef argname='supervisor' scope='function' baseid='calidad/tests'>
+request = <SubRequest 'supervisor' for <Function test_prueba_cp03_detecta_la_alerta_y_el_evento_ws>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+calidad\tests\conftest.py:26: in supervisor
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+calidad\models.py:104: in create_user
+    usuario.save(using=self._db)
+..\.venv\Lib\site-packages\django\contrib\auth\base_user.py:65: in save
+    super().save(*args, **kwargs)
+..\.venv\Lib\site-packages\django\db\models\base.py:902: in save
+    self.save_base(
+..\.venv\Lib\site-packages\django\db\models\base.py:1008: in save_base
+    updated = self._save_table(
+..\.venv\Lib\site-packages\django\db\models\base.py:1169: in _save_table
+    results = self._do_insert(
+..\.venv\Lib\site-packages\django\db\models\base.py:1210: in _do_insert
+    return manager._insert(
+..\.venv\Lib\site-packages\django\db\models\manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\sql\compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A869F0>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$Ne7znPAESIdwYHtw6JI5xs$3r3OQRf1nv2IDSSsL3FzCvxO0x7UsgvSMsMJiJGyaUg=', True, '2026-12-10 15:52:38.864356')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       django.db.utils.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+___ ERROR at teardown of test_prueba_cp03_detecta_la_alerta_y_el_evento_ws ____
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D78DE4F50>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D78DE4F50>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B020>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D78F3B080>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B020>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_prueba_cp03_detecta_la_alerta_y_el_evento_ws>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D78F3B080>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+________________ ERROR at setup of test_prueba_cp03_por_lotes _________________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B8E3C0>
+sql = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (%s, %s, %s, %s, %s, %s) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$jxjw2ElqWHdJB6BuBcBkn8$q0PcgGFZWb47bc+dHpJJyxhZ7o24AMjU50QaFNnxZK8=', True, '2026-12-10 15:52:41.251198')
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B8E3C0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935BBF0>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$jxjw2ElqWHdJB6BuBcBkn8$q0PcgGFZWb47bc+dHpJJyxhZ7o24AMjU50QaFNnxZK8=', True, '2026-12-10 15:52:41.251198')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       sqlite3.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+fixturedef = <FixtureDef argname='supervisor' scope='function' baseid='calidad/tests'>
+request = <SubRequest 'supervisor' for <Function test_prueba_cp03_por_lotes>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+calidad\tests\conftest.py:26: in supervisor
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+calidad\models.py:104: in create_user
+    usuario.save(using=self._db)
+..\.venv\Lib\site-packages\django\contrib\auth\base_user.py:65: in save
+    super().save(*args, **kwargs)
+..\.venv\Lib\site-packages\django\db\models\base.py:902: in save
+    self.save_base(
+..\.venv\Lib\site-packages\django\db\models\base.py:1008: in save_base
+    updated = self._save_table(
+..\.venv\Lib\site-packages\django\db\models\base.py:1169: in _save_table
+    results = self._do_insert(
+..\.venv\Lib\site-packages\django\db\models\base.py:1210: in _do_insert
+    return manager._insert(
+..\.venv\Lib\site-packages\django\db\models\manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\sql\compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935BBF0>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$jxjw2ElqWHdJB6BuBcBkn8$q0PcgGFZWb47bc+dHpJJyxhZ7o24AMjU50QaFNnxZK8=', True, '2026-12-10 15:52:41.251198')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       django.db.utils.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+_______________ ERROR at teardown of test_prueba_cp03_por_lotes _______________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B76180>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B76180>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B1D0>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62A7C3E0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B1D0>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_prueba_cp03_por_lotes>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62A7C3E0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+___________ ERROR at setup of test_prueba_integridad_sin_huerfanos ____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B747D0>
+sql = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (%s, %s, %s, %s, %s, %s) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$BrCujfroYAxtfDFeO1Ha3X$A5Nm0aLHNksvBFifmvFlZst9sUmrh+lWq7BiWd1bW4w=', True, '2026-12-10 15:52:43.393086')
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B747D0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B020>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$BrCujfroYAxtfDFeO1Ha3X$A5Nm0aLHNksvBFifmvFlZst9sUmrh+lWq7BiWd1bW4w=', True, '2026-12-10 15:52:43.393086')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       sqlite3.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+fixturedef = <FixtureDef argname='supervisor' scope='function' baseid='calidad/tests'>
+request = <SubRequest 'supervisor' for <Function test_prueba_integridad_sin_huerfanos>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+calidad\tests\conftest.py:26: in supervisor
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+calidad\models.py:104: in create_user
+    usuario.save(using=self._db)
+..\.venv\Lib\site-packages\django\contrib\auth\base_user.py:65: in save
+    super().save(*args, **kwargs)
+..\.venv\Lib\site-packages\django\db\models\base.py:902: in save
+    self.save_base(
+..\.venv\Lib\site-packages\django\db\models\base.py:1008: in save_base
+    updated = self._save_table(
+..\.venv\Lib\site-packages\django\db\models\base.py:1169: in _save_table
+    results = self._do_insert(
+..\.venv\Lib\site-packages\django\db\models\base.py:1210: in _do_insert
+    return manager._insert(
+..\.venv\Lib\site-packages\django\db\models\manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\sql\compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7935B020>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$BrCujfroYAxtfDFeO1Ha3X$A5Nm0aLHNksvBFifmvFlZst9sUmrh+lWq7BiWd1bW4w=', True, '2026-12-10 15:52:43.393086')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       django.db.utils.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+__________ ERROR at teardown of test_prueba_integridad_sin_huerfanos __________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B77C20>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B77C20>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D79678950>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62B768A0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D79678950>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_prueba_integridad_sin_huerfanos>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62B768A0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+__________ ERROR at teardown of test_preparar_demo_no_duplica_datos ___________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62BEC740>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62BEC740>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86570>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62BED670>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86570>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_preparar_demo_no_duplica_datos>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62BED670>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+________ ERROR at setup of test_preparar_cp06_abre_el_turno_de_estres _________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62BEEEA0>
+sql = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (%s, %s, %s, %s, %s, %s) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$QAqGZf1lrbJB8sPhbRmXOY$UaI/x5mRWtF9W+XW5OjprhjjKDxskbOc3hS8jydl4rI=', True, '2026-12-10 15:52:50.291652')
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62BEEEA0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D618FA840>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$QAqGZf1lrbJB8sPhbRmXOY$UaI/x5mRWtF9W+XW5OjprhjjKDxskbOc3hS8jydl4rI=', True, '2026-12-10 15:52:50.291652')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       sqlite3.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+fixturedef = <FixtureDef argname='supervisor' scope='function' baseid='calidad/tests'>
+request = <SubRequest 'supervisor' for <Function test_preparar_cp06_abre_el_turno_de_estres>>
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_fixture_setup(fixturedef: FixtureDef, request) -> object | None:
+        if (
+            fixturedef.argname == "event_loop_policy"
+            and fixturedef.func.__module__ != __name__
+        ):
+            warnings.warn(
+                PytestDeprecationWarning(_EVENT_LOOP_POLICY_FIXTURE_DEPRECATION_WARNING),
+            )
+        asyncio_mode = _get_asyncio_mode(request.config)
+        if not _is_asyncio_fixture_function(fixturedef.func):
+            if asyncio_mode == Mode.STRICT:
+                # Ignore async fixtures without explicit asyncio mark in strict mode
+                # This applies to pytest_trio fixtures, for example
+>               return (yield)
+                        ^^^^^
+
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:934: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+calidad\tests\conftest.py:26: in supervisor
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+calidad\models.py:104: in create_user
+    usuario.save(using=self._db)
+..\.venv\Lib\site-packages\django\contrib\auth\base_user.py:65: in save
+    super().save(*args, **kwargs)
+..\.venv\Lib\site-packages\django\db\models\base.py:902: in save
+    self.save_base(
+..\.venv\Lib\site-packages\django\db\models\base.py:1008: in save_base
+    updated = self._save_table(
+..\.venv\Lib\site-packages\django\db\models\base.py:1169: in _save_table
+    results = self._do_insert(
+..\.venv\Lib\site-packages\django\db\models\base.py:1210: in _do_insert
+    return manager._insert(
+..\.venv\Lib\site-packages\django\db\models\manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\sql\compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D618FA840>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$QAqGZf1lrbJB8sPhbRmXOY$UaI/x5mRWtF9W+XW5OjprhjjKDxskbOc3hS8jydl4rI=', True, '2026-12-10 15:52:50.291652')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       django.db.utils.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+_______ ERROR at teardown of test_preparar_cp06_abre_el_turno_de_estres _______
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62BE3DA0>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62BE3DA0>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7967A960>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D60CDE6C0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7967A960>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Function test_preparar_cp06_abre_el_turno_de_estres>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D60CDE6C0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+___________ ERROR at teardown of test_usuario_anonimo_es_rechazado ____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B76720>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B76720>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7967AE70>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D61621AC0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D7967AE70>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Coroutine test_usuario_anonimo_es_rechazado>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D61621AC0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+_____________ ERROR at setup of test_defecto_llega_en_tiempo_real _____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62B74530>
+sql = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (%s, %s, %s, %s, %s, %s) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$MFjkuWBGnyAKcMx6buF0bp$l/WwJmNudvXG5cAbQLgSWO/CJPn53z49ybGW2i1U7fA=', True, '2026-12-10 15:52:54.314383')
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62B74530>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+                return self.cursor.execute(sql)
+            else:
+>               return self.cursor.execute(sql, params)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86720>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$MFjkuWBGnyAKcMx6buF0bp$l/WwJmNudvXG5cAbQLgSWO/CJPn53z49ybGW2i1U7fA=', True, '2026-12-10 15:52:54.314383')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       sqlite3.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <Coroutine test_defecto_llega_en_tiempo_real>
+
+    def setup(self) -> None:
+        runner_fixture_id = f"_{self._loop_scope}_scoped_runner"
+        if runner_fixture_id not in self.fixturenames:
+            self.fixturenames.append(runner_fixture_id)
+        # When loop factories are configured, resolve the loop factory
+        # fixture early so that a factory variant change cascades cache
+        # invalidation before any async fixture checks its cache.
+        hook_caller = self.config.hook.pytest_asyncio_loop_factories
+        if hook_caller.get_hookimpls():
+            _ = self._request.getfixturevalue(_asyncio_loop_factory.__name__)
+>       return super().setup()
+               ^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:565: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\pytest_asyncio\plugin.py:934: in pytest_fixture_setup
+    return (yield)
+            ^^^^^
+calidad\tests\conftest.py:26: in supervisor
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+calidad\models.py:104: in create_user
+    usuario.save(using=self._db)
+..\.venv\Lib\site-packages\django\contrib\auth\base_user.py:65: in save
+    super().save(*args, **kwargs)
+..\.venv\Lib\site-packages\django\db\models\base.py:902: in save
+    self.save_base(
+..\.venv\Lib\site-packages\django\db\models\base.py:1008: in save_base
+    updated = self._save_table(
+..\.venv\Lib\site-packages\django\db\models\base.py:1169: in _save_table
+    results = self._do_insert(
+..\.venv\Lib\site-packages\django\db\models\base.py:1210: in _do_insert
+    return manager._insert(
+..\.venv\Lib\site-packages\django\db\models\manager.py:87: in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\query.py:1873: in _insert
+    return query.get_compiler(using=using).execute_sql(returning_fields)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\models\sql\compiler.py:1882: in execute_sql
+    cursor.execute(sql, params)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:105: in _execute
+    return self.cursor.execute(sql, params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D62A86720>
+query = 'INSERT INTO "usuario" ("id_rol", "username", "nombre_completo", "password_hash", "activo", "fecha_creacion") VALUES (?, ?, ?, ?, ?, ?) RETURNING "usuario"."id_usuario"'
+params = (2, 'sup1', 'sup1', 'pbkdf2_sha256$1000000$MFjkuWBGnyAKcMx6buF0bp$l/WwJmNudvXG5cAbQLgSWO/CJPn53z49ybGW2i1U7fA=', True, '2026-12-10 15:52:54.314383')
+
+    def execute(self, query, params=None):
+        if params is None:
+            return super().execute(query)
+        # Extract names if params is a mapping, i.e. "pyformat" style is used.
+        param_names = list(params) if isinstance(params, Mapping) else None
+        query = self.convert_query(query, param_names=param_names)
+>       return super().execute(query, params)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       django.db.utils.IntegrityError: UNIQUE constraint failed: usuario.username
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:360: IntegrityError
+___________ ERROR at teardown of test_defecto_llega_en_tiempo_real ____________
+
+self = <django.db.backends.utils.CursorWrapper object at 0x0000025D62BD3C80>
+sql = 'DELETE FROM "auditoria_cambio";', params = None
+ignored_wrapper_args = (False, {'connection': <DatabaseWrapper vendor='sqlite' alias='default'>, 'cursor': <django.db.backends.utils.CursorWrapper object at 0x0000025D62BD3C80>})
+
+    def _execute(self, sql, params, *ignored_wrapper_args):
+        # Raise a warning during app initialization (stored_app_configs is only
+        # ever set during testing).
+        if not apps.ready and not apps.stored_app_configs:
+            warnings.warn(self.APPS_NOT_READY_WARNING_MSG, category=RuntimeWarning)
+        self.db.validate_no_broken_transaction()
+        with self.db.wrap_database_errors:
+            if params is None:
+                # params default might be backend specific.
+>               return self.cursor.execute(sql)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^
+
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D79679400>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62BEC5C0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+>                   connection.ops.execute_sql_flush(sql_list)
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\db\backends\base\operations.py:473: in execute_sql_flush
+    cursor.execute(sql)
+..\.venv\Lib\site-packages\django\db\backends\utils.py:79: in execute
+    return self._execute_with_wrappers(
+..\.venv\Lib\site-packages\django\db\backends\utils.py:92: in _execute_with_wrappers
+    return executor(sql, params, many, context)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\backends\utils.py:100: in _execute
+    with self.db.wrap_database_errors:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\db\utils.py:91: in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+..\.venv\Lib\site-packages\django\db\backends\utils.py:103: in _execute
+    return self.cursor.execute(sql)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.db.backends.sqlite3.base.SQLiteCursorWrapper object at 0x0000025D79679400>
+query = 'DELETE FROM "auditoria_cambio";', params = None
+
+    def execute(self, query, params=None):
+        if params is None:
+>           return super().execute(query)
+                   ^^^^^^^^^^^^^^^^^^^^^^
+E           django.db.utils.IntegrityError: auditoria_cambio solo admite inserciones
+
+..\.venv\Lib\site-packages\django\db\backends\sqlite3\base.py:356: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+request = <SubRequest '_django_db_helper' for <Coroutine test_defecto_llega_en_tiempo_real>>
+django_db_setup = None
+django_db_blocker = <pytest_django.plugin.DjangoDbBlocker object at 0x0000025D5D4A6A50>
+
+    @pytest.fixture
+    def _django_db_helper(
+        request: pytest.FixtureRequest,
+        django_db_setup: None,  # noqa: ARG001
+        django_db_blocker: DjangoDbBlocker,
+    ) -> Generator[None]:
+        if is_django_unittest(request):
+            yield
+            return
+    
+        from django import VERSION
+    
+        marker = request.node.get_closest_marker("django_db")
+        if marker:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = validate_django_db(marker)
+        else:
+            (
+                transactional,
+                reset_sequences,
+                databases,
+                serialized_rollback,
+                available_apps,
+            ) = False, False, None, False, None
+    
+        transactional = (
+            transactional
+            or reset_sequences
+            or ("transactional_db" in request.fixturenames or "live_server" in request.fixturenames)
+        )
+        reset_sequences = reset_sequences or ("django_db_reset_sequences" in request.fixturenames)
+        serialized_rollback = serialized_rollback or (
+            "django_db_serialized_rollback" in request.fixturenames
+        )
+    
+        with django_db_blocker.unblock():
+            import django.db
+            import django.test
+    
+            if transactional:
+                test_case_class = django.test.TransactionTestCase
+            else:
+                test_case_class = django.test.TestCase
+    
+            _reset_sequences = reset_sequences
+            _serialized_rollback = serialized_rollback
+            _databases = databases
+            _available_apps = available_apps
+    
+            class PytestDjangoTestCase(test_case_class):  # type: ignore[misc,valid-type]
+                reset_sequences = _reset_sequences
+                serialized_rollback = _serialized_rollback
+                if _databases is not None:
+                    databases = _databases
+                if _available_apps is not None:
+                    available_apps = _available_apps
+    
+                # For non-transactional tests, skip executing `django.test.TestCase`'s
+                # `setUpClass`/`tearDownClass`, only execute the super class ones.
+                #
+                # `TestCase`'s class setup manages the `setUpTestData`/class-level
+                # transaction functionality. We don't use it; instead we (will) offer
+                # our own alternatives. So it only adds overhead, and does some things
+                # which conflict with our (planned) functionality, particularly, it
+                # closes all database connections in `tearDownClass` which inhibits
+                # wrapping tests in higher-scoped transactions.
+                #
+                # It's possible a new version of Django will add some unrelated
+                # functionality to these methods, in which case skipping them completely
+                # would not be desirable. Let's cross that bridge when we get there...
+                if not transactional:
+    
+                    @classmethod
+                    def setUpClass(cls) -> None:
+                        super(django.test.TestCase, cls).setUpClass()
+    
+                    @classmethod
+                    def tearDownClass(cls) -> None:
+                        super(django.test.TestCase, cls).tearDownClass()
+    
+            PytestDjangoTestCase.setUpClass()
+    
+            test_case = PytestDjangoTestCase(methodName="__init__")
+            if VERSION >= (6, 0):
+                pre_setup_ran_eagerly = PytestDjangoTestCase._pre_setup_ran_eagerly
+            else:
+                pre_setup_ran_eagerly = getattr(PytestDjangoTestCase, "_pre_setup_ran_eagerly", False)
+            if not pre_setup_ran_eagerly:
+                # For a TransactionTestCase, setUpClass() has already run _pre_setup() and set
+                # this flag to say so.
+                test_case._pre_setup()
+    
+            yield
+    
+>           test_case._post_teardown()
+
+..\.venv\Lib\site-packages\pytest_django\fixtures.py:305: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\django\test\testcases.py:1231: in _post_teardown
+    self._fixture_teardown()
+..\.venv\Lib\site-packages\django\test\testcases.py:1266: in _fixture_teardown
+    call_command(
+..\.venv\Lib\site-packages\django\core\management\__init__.py:194: in call_command
+    return command.execute(*args, **defaults)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\django\core\management\base.py:464: in execute
+    output = self.handle(*args, **options)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <django.core.management.commands.flush.Command object at 0x0000025D62BEC5C0>
+options = {'verbosity': 0, 'settings': None, 'pythonpath': None, 'traceback': False, ...}
+
+        def handle(self, **options):
+            database = options["database"]
+            connection = connections[database]
+            verbosity = options["verbosity"]
+            interactive = options["interactive"]
+            # The following are stealth options used by Django's internals.
+            reset_sequences = options.get("reset_sequences", True)
+            allow_cascade = options.get("allow_cascade", False)
+            inhibit_post_migrate = options.get("inhibit_post_migrate", False)
+    
+            self.style = no_style()
+    
+            # Import the 'management' module within each installed app, to register
+            # dispatcher events.
+            for app_config in apps.get_app_configs():
+                try:
+                    import_module(".management", app_config.name)
+                except ImportError:
+                    pass
+    
+            sql_list = sql_flush(
+                self.style,
+                connection,
+                reset_sequences=reset_sequences,
+                allow_cascade=allow_cascade,
+            )
+    
+            if interactive:
+                confirm = input("""You have requested a flush of the database.
+    This will IRREVERSIBLY DESTROY all data currently in the "%s" database,
+    and return each table to an empty state.
+    Are you sure you want to do this?
+    
+        Type 'yes' to continue, or 'no' to cancel: """ % connection.settings_dict["NAME"])
+            else:
+                confirm = "yes"
+    
+            if confirm == "yes":
+                try:
+                    connection.ops.execute_sql_flush(sql_list)
+                except Exception as exc:
+>                   raise CommandError(
+                        "Database %s couldn't be flushed. Possible reasons:\n"
+                        "  * The database isn't running or isn't configured correctly.\n"
+                        "  * At least one of the expected database tables doesn't exist.\n"
+                        "  * The SQL was invalid.\n"
+                        "Hint: Look at the output of 'django-admin sqlflush'. "
+                        "That's the SQL this command wasn't able to run."
+                        % (connection.settings_dict["NAME"],)
+                    ) from exc
+E                   django.core.management.base.CommandError: Database file:memorydb_default?mode=memory&cache=shared couldn't be flushed. Possible reasons:
+E                     * The database isn't running or isn't configured correctly.
+E                     * At least one of the expected database tables doesn't exist.
+E                     * The SQL was invalid.
+E                   Hint: Look at the output of 'django-admin sqlflush'. That's the SQL this command wasn't able to run.
+
+..\.venv\Lib\site-packages\django\core\management\commands\flush.py:73: CommandError
+================================== FAILURES ===================================
+_____________________ test_preparar_demo_no_duplica_datos _____________________
+
+    def test_preparar_demo_no_duplica_datos():
+        from calidad.models import LoteTurno, Usuario
+    
+        salida = StringIO()
+        call_command("preparar_demo", turnos=2, stdout=salida)
+        call_command("preparar_demo", turnos=2, stdout=StringIO())
+>       assert Usuario.objects.count() == 3 and LoteTurno.objects.count() == 2
+E       AssertionError: assert (6 == 3)
+E        +  where 6 = count()
+E        +    where count = <calidad.models.UsuarioManager object at 0x0000025D60567B30>.count
+E        +      where <calidad.models.UsuarioManager object at 0x0000025D60567B30> = <class 'calidad.models.Usuario'>.objects
+
+calidad\tests\test_comandos_prueba.py:53: AssertionError
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                                 Stmts   Miss  Cover   Missing
+----------------------------------------------------------------------------------
+bfish\settings.py                                       56      5    91%   80, 126-128, 160
+calidad\admin.py                                        46      4    91%   23, 26, 29, 45
+calidad\api.py                                          60      6    90%   26-27, 59-60, 110-111
+calidad\consumers.py                                    26     11    58%   17-20, 27-34, 37, 41-42
+calidad\forms.py                                        67      2    97%   146-147
+calidad\ingesta.py                                      80      2    98%   42, 130
+calidad\management\commands\configurar_camara.py        24      1    96%   33
+calidad\management\commands\crear_usuarios_demo.py      24      4    83%   41-44
+calidad\management\commands\ingesta_tcp.py              64     37    42%   34-39, 47-66, 70-72, 76-79, 86-87, 90-93
+calidad\management\commands\poblar_demo.py              43      1    98%   45
+calidad\management\commands\preparar_cp06.py            24     24     0%   8-50
+calidad\management\commands\preparar_demo.py            21      1    95%   47
+calidad\management\commands\prueba_cp03.py              99     99     0%   14-213
+calidad\management\commands\prueba_integridad.py        43     43     0%   8-61
+calidad\management\commands\sincronizar_buffer.py        8      8     0%   3-14
+calidad\models.py                                      308     17    94%   98, 108-110, 140, 162, 165, 168, 253, 333, 403, 460, 495, 544, 610, 653, 690
+calidad\permisos.py                                     27      4    85%   36-37, 44-45
+calidad\reportes.py                                     78      2    97%   35, 37
+calidad\routing.py                                       3      3     0%   1-5
+calidad\services.py                                    550     19    97%   79, 82-83, 232-234, 258, 292, 296, 298, 347, 475-477, 562-563, 616, 892, 927, 941-942
+calidad\views.py                                       181     18    90%   47, 90-91, 104-105, 110-111, 127-128, 131-132, 157-158, 167-168, 265-266, 356
+----------------------------------------------------------------------------------
+TOTAL                                                 1952    311    84%
+
+10 files skipped due to complete coverage.
+Required test coverage of 80.0% reached. Total coverage: 84.07%
+=========================== short test summary info ===========================
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_cp02_genera_evidencia_y_cumple
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_cp03_detecta_la_alerta_y_el_evento_ws
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_cp03_detecta_la_alerta_y_el_evento_ws
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_cp03_por_lotes - dja...
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_cp03_por_lotes - dja...
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_integridad_sin_huerfanos
+ERROR calidad/tests/test_comandos_prueba.py::test_prueba_integridad_sin_huerfanos
+ERROR calidad/tests/test_comandos_prueba.py::test_preparar_demo_no_duplica_datos
+ERROR calidad/tests/test_comandos_prueba.py::test_preparar_cp06_abre_el_turno_de_estres
+ERROR calidad/tests/test_comandos_prueba.py::test_preparar_cp06_abre_el_turno_de_estres
+ERROR calidad/tests/test_websocket.py::test_usuario_anonimo_es_rechazado - dj...
+ERROR calidad/tests/test_websocket.py::test_defecto_llega_en_tiempo_real - dj...
+ERROR calidad/tests/test_websocket.py::test_defecto_llega_en_tiempo_real - dj...
+FAILED calidad/tests/test_comandos_prueba.py::test_preparar_demo_no_duplica_datos
+1 failed, 167 passed, 13 errors in 346.23s (0:05:46)
+
+CODIGO_SALIDA=1

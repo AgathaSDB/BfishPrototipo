@@ -1,0 +1,70 @@
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+....................F........                                            [100%]
+================================== FAILURES ===================================
+______________ test_prueba_cp03_detecta_la_alerta_y_el_evento_ws ______________
+
+config = <ConfiguracionUmbral: #3 confianza 0.500 / merma 2.00 %>
+tmp_path = WindowsPath('C:/Users/agath/AppData/Local/Temp/pytest-of-agath/pytest-1/test_prueba_cp03_detecta_la_al0')
+
+    def test_prueba_cp03_detecta_la_alerta_y_el_evento_ws(config, tmp_path):
+        call_command("prueba_cp03", salida=str(tmp_path), registros=30, defectuosos=3, stdout=StringIO())
+        resumen = json.loads((tmp_path / "resumen.json").read_text(encoding="utf-8"))
+        # Con 27 conformes y 3 defectuosos al final, la tasa supera 2 % en el registro 28 (1/28 = 3,6 %).
+        assert resumen["lotes_con_alerta"] == 1 and resumen["registro_alerta_por_lote"] == [28]
+        assert resumen["lotes_con_evento_ws"] == 1
+        assert (tmp_path / "tiempos_escritura.csv").read_text(encoding="utf-8").count("\n") == 31
+>       assert "| Merma | 3.57 | 2.00 | Activa |" in (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
+E       assert '| Merma | 3.57 | 2.00 | Activa |' in 'Consulta SQL:\nSELECT id_alerta, id_turno, id_filete, tipo_alerta, valor_detectado, umbral_disparado, estado, timesta...ta": "2026-12-10T17:36:31.949848+00:00",\n  "usuario": null,\n  "gestionada": false,\n  "evento": "merma_critica"\n}\n'
+E        +  where 'Consulta SQL:\nSELECT id_alerta, id_turno, id_filete, tipo_alerta, valor_detectado, umbral_disparado, estado, timesta...ta": "2026-12-10T17:36:31.949848+00:00",\n  "usuario": null,\n  "gestionada": false,\n  "evento": "merma_critica"\n}\n' = read_text(encoding='utf-8')
+E        +    where read_text = (WindowsPath('C:/Users/agath/AppData/Local/Temp/pytest-of-agath/pytest-1/test_prueba_cp03_detecta_la_al0') / 'alerta_merma.txt').read_text
+
+calidad\tests\test_comandos_prueba.py:29: AssertionError
+---------------------------- Captured stderr setup ----------------------------
+2026-12-10 14:36:30,198 INFO bfish.auditoria AUDITORIA id=3 entidad=Configuracion_Umbral registro=3 accion=Crear usuario=4 anterior=None nuevo={'id_config': 3, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0}
+----------------------------- Captured log setup ------------------------------
+INFO     bfish.auditoria:services.py:122 AUDITORIA id=3 entidad=Configuracion_Umbral registro=3 accion=Crear usuario=4 anterior=None nuevo={'id_config': 3, 'umbral_confianza': 0.5, 'umbral_merma_pct': 2.0}
+---------------------------- Captured stderr call -----------------------------
+2026-12-10 14:36:30,260 INFO bfish.auditoria AUDITORIA id=4 entidad=Lote_Turno registro=1 accion=Crear usuario=5 anterior=None nuevo={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': EstadoTurno.ABIERTO, 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': None, 'merma_balanza_kg': None}
+2026-12-10 14:36:31,952 WARNING bfish.auditoria MERMA_CRITICA alerta=2 turno=1 tasa=3.57% umbral=2.00%
+2026-12-10 14:36:32,157 INFO bfish.auditoria AUDITORIA id=5 entidad=Lote_Turno registro=1 accion=Modificar usuario=5 anterior={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': 'Abierto', 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': None, 'merma_balanza_kg': None} nuevo={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': EstadoTurno.CERRADO, 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': '2026-12-10T17:36:32.153120+00:00', 'merma_balanza_kg': None}
+2026-12-10 14:36:32,164 INFO bfish.auditoria CIERRE_TURNO turno=1 usuario=5 total=30 merma=10.00%
+------------------------------ Captured log call ------------------------------
+INFO     bfish.auditoria:services.py:122 AUDITORIA id=4 entidad=Lote_Turno registro=1 accion=Crear usuario=5 anterior=None nuevo={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': EstadoTurno.ABIERTO, 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': None, 'merma_balanza_kg': None}
+WARNING  bfish.auditoria:services.py:549 MERMA_CRITICA alerta=2 turno=1 tasa=3.57% umbral=2.00%
+INFO     bfish.auditoria:services.py:122 AUDITORIA id=5 entidad=Lote_Turno registro=1 accion=Modificar usuario=5 anterior={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': 'Abierto', 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': None, 'merma_balanza_kg': None} nuevo={'codigo_lote': 'CP03-L001', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': EstadoTurno.CERRADO, 'fecha_inicio': '2026-12-10T17:36:30.255298+00:00', 'fecha_cierre': '2026-12-10T17:36:32.153120+00:00', 'merma_balanza_kg': None}
+INFO     bfish.auditoria:services.py:277 CIERRE_TURNO turno=1 usuario=5 total=30 merma=10.00%
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                                Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------------
+bfish\settings.py                                      56      6    89%   18, 80, 126-128, 160
+calidad\admin.py                                       46      4    91%   23, 26, 29, 45
+calidad\api.py                                         60      6    90%   26-27, 59-60, 110-111
+calidad\consumers.py                                   26      1    96%   28
+calidad\forms.py                                       67      2    97%   146-147
+calidad\ingesta.py                                     80      2    98%   42, 130
+calidad\management\commands\configurar_camara.py       24      1    96%   33
+calidad\management\commands\ingesta_tcp.py             64     37    42%   34-39, 47-66, 70-72, 76-79, 86-87, 90-93
+calidad\management\commands\poblar_demo.py             43      1    98%   45
+calidad\management\commands\preparar_demo.py           21      1    95%   47
+calidad\management\commands\prueba_cp03.py             99      4    96%   69, 72-73, 107
+calidad\management\commands\prueba_integridad.py       43      5    88%   48-55
+calidad\management\commands\sincronizar_buffer.py       8      8     0%   3-14
+calidad\models.py                                     308     16    95%   98, 108-110, 140, 162, 165, 168, 333, 403, 460, 495, 544, 610, 653, 690
+calidad\permisos.py                                    27      4    85%   36-37, 44-45
+calidad\reportes.py                                    78      2    97%   35, 37
+calidad\routing.py                                      3      3     0%   1-5
+calidad\services.py                                   550     19    97%   79, 82-83, 232-234, 258, 292, 296, 298, 347, 475-477, 562-563, 616, 892, 927, 941-942
+calidad\views.py                                      181     18    90%   47, 90-91, 104-105, 110-111, 127-128, 131-132, 157-158, 167-168, 265-266, 356
+---------------------------------------------------------------------------------
+TOTAL                                                1952    140    93%
+
+12 files skipped due to complete coverage.
+Required test coverage of 80.0% reached. Total coverage: 92.83%
+=========================== short test summary info ===========================
+FAILED calidad/tests/test_comandos_prueba.py::test_prueba_cp03_detecta_la_alerta_y_el_evento_ws
+1 failed, 172 passed in 315.49s (0:05:15)
+
+CODIGO_SALIDA=1

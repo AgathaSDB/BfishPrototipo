@@ -1,0 +1,30 @@
+CP-03: consultas SQL por registro en services.procesar_inferencia (medido con CaptureQueriesContext de Django, 30 registros, 2 defectuosos al final).
+Ejecutado el 10-12-2026 11:47 con el mismo código del prototipo (commit 016427d) sobre una base SQLite temporal: el número de consultas no depende del motor de base de datos.
+
+{"consultas_por_registro": [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 27, 26]}
+BEGIN
+SELECT "lote_turno"."id_turno", "lote_turno"."id_usuario", "lote_turno"."id_config", "lote
+SELECT 1 AS "a" FROM "registro_filete" WHERE "registro_filete"."id_filete" = '5ceb7e1a4957
+SELECT 1 AS "a" FROM "registro_filete" WHERE ("registro_filete"."id_track" = 30 AND "regis
+SAVEPOINT "s138212080838464_x39"
+INSERT INTO "registro_filete" ("id_filete", "id_turno", "id_track", "timestamp_captura", "
+RELEASE SAVEPOINT "s138212080838464_x39"
+SELECT "configuracion_umbral"."id_config", "configuracion_umbral"."id_usuario", "configura
+INSERT INTO "alerta" ("id_turno", "id_filete", "tipo_alerta", "valor_detectado", "umbral_d
+UPDATE "seguimiento_defecto" SET "evidencia" = '', "latencia_ms" = NULL, "retirado_en" = N
+INSERT INTO "seguimiento_defecto" ("id_filete", "evidencia", "latencia_ms", "retirado_en",
+SELECT COUNT("registro_filete"."id_filete") AS "total", COUNT("registro_filete"."id_filete
+SELECT "registro_filete"."clase_defecto" AS "clase_defecto", COUNT("registro_filete"."id_f
+SELECT "configuracion_umbral"."id_config", "configuracion_umbral"."id_usuario", "configura
+SELECT "parametro_operacion"."id", "parametro_operacion"."min_filetes_merma", "parametro_o
+SELECT "parametro_operacion"."id", "parametro_operacion"."min_filetes_merma", "parametro_o
+SELECT "alerta"."id_alerta", "alerta"."id_turno", "alerta"."id_filete", "alerta"."tipo_ale
+SELECT "medida_correctiva"."id_medida", "medida_correctiva"."id_alerta", "medida_correctiv
+SELECT COUNT(*) AS "__count" FROM "registro_filete" WHERE ("registro_filete"."id_turno" = 
+SELECT COUNT("seguimiento_defecto"."id_filete") FILTER (WHERE "seguimiento_defecto"."retir
+SELECT "seguimiento_defecto"."latencia_ms" AS "latencia_ms" FROM "seguimiento_defecto" INN
+SELECT "disponibilidad_turno"."desconexiones_camara" AS "desconexiones_camara" FROM "dispo
+SELECT "disponibilidad_turno"."segundos_operativos" AS "segundos_operativos" FROM "disponi
+SELECT "parametro_operacion"."id", "parametro_operacion"."min_filetes_merma", "parametro_o
+SELECT 1 AS "a" FROM "alerta" LEFT OUTER JOIN "medida_correctiva" ON ("alerta"."id_alerta"
+COMMIT

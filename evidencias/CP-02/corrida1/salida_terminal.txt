@@ -1,0 +1,37 @@
+Forbidden (Permission denied): /umbrales/
+Traceback (most recent call last):
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\core\handlers\base.py", line 197, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\.venv\Lib\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\agath\BfishPrototipo\backend\calidad\permisos.py", line 20, in envoltura
+    raise PermissionDenied("Su perfil no tiene acceso a esta función.")
+django.core.exceptions.PermissionDenied: Su perfil no tiene acceso a esta función.
+2026-12-10 11:38:25,469 INFO bfish.auditoria AUDITORIA id=1 entidad=Configuracion_Umbral registro=1 accion=Crear usuario=2 anterior=None nuevo={'id_config': 1, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5}
+CP-02 ejecutado el 10-12-2026 11:38:24
+Motor de base de datos: postgresql bfish_pruebas
+Umbrales iniciales: confianza=0.5 merma=2.0 %
+Modificación solicitada: {"umbral_confianza": 0.61, "umbral_merma_pct": 2.5, "min_filetes_merma": 20}
+
+[Operario cp02_operario, id_usuario=1] POST /umbrales/ -> HTTP 403
+  Umbrales después del intento: id_config=None confianza=0.5 merma=2.0 %
+  ¿Sin cambios? Sí
+
+[Supervisor cp02_supervisor, id_usuario=2] POST /umbrales/ -> HTTP 302 (redirección a /umbrales/)
+  Umbrales después: id_config=1 confianza=0.61 merma=2.5 %
+  ¿Persistido? Sí; id_usuario=2
+
+Consulta SQL sobre auditoria_cambio:
+SELECT a.id_auditoria, a.fecha_hora, a.id_usuario, u.username, r.nombre_rol, a.entidad_afectada, a.id_registro, a.accion, a.valor_anterior, a.valor_nuevo FROM auditoria_cambio a JOIN usuario u ON u.id_usuario = a.id_usuario JOIN rol r ON r.id_rol = u.id_rol WHERE a.entidad_afectada = ? AND a.fecha_hora >= ? ORDER BY a.id_auditoria
+  1 | 2026-12-10 14:38:25.462225+00:00 | 2 | cp02_supervisor | Supervisor de Calidad | Configuracion_Umbral | 1 | Crear | None | {"id_config": 1, "umbral_confianza": 0.61, "umbral_merma_pct": 2.5}
+
+Bitácora C:\Users\agath\BfishPrototipo\backend\logs\auditoria.log (cambios de umbral del supervisor de prueba):
+  2026-12-10 11:38:25,469 INFO bfish.auditoria AUDITORIA id=1 entidad=Configuracion_Umbral registro=1 accion=Crear usuario=2 anterior=None nuevo={'id_config': 1, 'umbral_confianza': 0.61, 'umbral_merma_pct': 2.5}
+
+Resultado CP-02 (escenario RBAC): CUMPLE
+CODIGO_SALIDA=0 

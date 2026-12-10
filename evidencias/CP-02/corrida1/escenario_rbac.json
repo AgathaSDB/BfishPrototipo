@@ -1,0 +1,16 @@
+{
+  "operario": {
+    "http": 403,
+    "sin_cambio": true
+  },
+  "supervisor": {
+    "http": 302,
+    "persistido": true
+  },
+  "auditoria_bd": {
+    "filas_supervisor": 1,
+    "filas_operario": 0
+  },
+  "auditoria_log": 1,
+  "cumple": true
+}

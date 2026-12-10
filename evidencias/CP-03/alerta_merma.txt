@@ -1,0 +1,19 @@
+Consulta SQL:
+SELECT id_alerta, id_turno, id_filete, tipo_alerta, valor_detectado, umbral_disparado, estado, timestamp_alerta FROM alerta WHERE id_turno = ? AND tipo_alerta = ? ORDER BY id_alerta
+Filas:
+  287 | 75 | None | Merma | 2.02 | 2.00 | Activa | 2026-12-10 15:37:16.481232+00:00
+
+Evento recibido en el grupo de Channels del Dashboard (I_Alertas_TiempoReal):
+{
+  "id_alerta": 287,
+  "id_turno": 75,
+  "id_filete": null,
+  "tipo_alerta": "Merma",
+  "valor_detectado": 2.02,
+  "umbral_disparado": 2.0,
+  "estado": "Activa",
+  "timestamp_alerta": "2026-12-10T15:37:16.481232+00:00",
+  "usuario": null,
+  "gestionada": false,
+  "evento": "merma_critica"
+}

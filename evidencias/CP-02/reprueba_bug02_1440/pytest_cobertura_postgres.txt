@@ -1,0 +1,39 @@
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+.............................                                            [100%]
+============================== warnings summary ===============================
+calidad/tests/test_modelos.py::test_tipos_y_longitudes_principales
+  C:\Users\agath\BfishPrototipo\backend:0: PytestWarning: Error when trying to teardown test databases: OperationalError('database "test_bfish_pruebas" is being accessed by other users\nDETAIL:  There is 1 other session using the database.')
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                                Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------------
+bfish\settings.py                                      56      6    89%   18, 80, 126-128, 160
+calidad\admin.py                                       46      4    91%   23, 26, 29, 45
+calidad\api.py                                         60      6    90%   26-27, 59-60, 110-111
+calidad\consumers.py                                   26      1    96%   28
+calidad\forms.py                                       67      2    97%   146-147
+calidad\ingesta.py                                     80      2    98%   42, 130
+calidad\management\commands\configurar_camara.py       24      1    96%   33
+calidad\management\commands\ingesta_tcp.py             64     37    42%   34-39, 47-66, 70-72, 76-79, 86-87, 90-93
+calidad\management\commands\poblar_demo.py             43      1    98%   45
+calidad\management\commands\preparar_demo.py           21      1    95%   49
+calidad\management\commands\prueba_cp03.py             99      4    96%   69, 72-73, 107
+calidad\management\commands\sincronizar_buffer.py       8      8     0%   3-14
+calidad\models.py                                     308     17    94%   98, 108-110, 140, 162, 165, 168, 253, 333, 403, 460, 495, 544, 610, 653, 690
+calidad\permisos.py                                    27      4    85%   36-37, 44-45
+calidad\reportes.py                                    78      2    97%   35, 37
+calidad\routing.py                                      3      3     0%   1-5
+calidad\services.py                                   550     19    97%   79, 82-83, 232-234, 258, 292, 296, 298, 347, 475-477, 562-563, 616, 892, 927, 941-942
+calidad\views.py                                      181     18    90%   47, 90-91, 104-105, 110-111, 127-128, 131-132, 157-158, 167-168, 265-266, 356
+---------------------------------------------------------------------------------
+TOTAL                                                1952    136    93%
+
+13 files skipped due to complete coverage.
+Required test coverage of 80.0% reached. Total coverage: 93.03%
+173 passed, 1 warning in 361.97s (0:06:01)
+
+CODIGO_SALIDA=0

@@ -1,0 +1,30 @@
+{
+  "fecha": "2026-12-10T11:38:40-03:00",
+  "motor_bd": "postgresql bfish_pruebas",
+  "lotes": 1,
+  "registros_por_lote": 100,
+  "defectuosos_por_lote": 3,
+  "posicion_defectuosos": "98 a 100",
+  "umbral_merma_pct": 2.5,
+  "min_filetes_merma": 20,
+  "ms_promedio": 46.616,
+  "ms_p95": 81.658,
+  "ms_max": 132.456,
+  "registros_sobre_50ms": 24,
+  "registros_totales": 100,
+  "lotes_con_alerta": 1,
+  "lotes_con_evento_ws": 1,
+  "registro_alerta_por_lote": [
+    100
+  ],
+  "detalle_lotes": [
+    {
+      "lote": 1,
+      "id_turno": 1,
+      "registro_alerta": 100,
+      "evento_ws_merma": true,
+      "ms_promedio": 46.616,
+      "ms_max": 132.456
+    }
+  ]
+}
