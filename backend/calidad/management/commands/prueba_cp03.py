@@ -17,6 +17,7 @@ import json
 import statistics
 import time
 import uuid
+from decimal import Decimal
 from pathlib import Path
 
 from asgiref.sync import async_to_sync
@@ -44,6 +45,10 @@ class Command(BaseCommand):
         )
         parser.add_argument("--registros", type=int, default=100)
         parser.add_argument("--defectuosos", type=int, default=3)
+        parser.add_argument(
+            "--umbral-merma", default="2.0", help="Umbral de merma del informe (precondición, %%)."
+        )
+        parser.add_argument("--min-filetes", type=int, default=20)
 
     def handle(self, *args, **op):
         salida = Path(op["salida"])
@@ -56,6 +61,16 @@ class Command(BaseCommand):
                 "nombre_completo": "Supervisor de prueba CP-03",
             },
         )
+        # Precondición del informe: umbral acumulativo de 2,0 %. Si otra prueba (por
+        # ejemplo CP-02) dejó otro valor vigente, se fija explícitamente y queda auditado.
+        vigente = services.config_vigente()
+        objetivo = Decimal(str(op["umbral_merma"])).quantize(Decimal("0.01"))
+        if vigente.pk is None or vigente.umbral_merma_pct != objetivo:
+            services.nueva_config(supervisor, vigente.umbral_confianza, objetivo)
+        parametros = ParametroOperacion.actual()
+        if parametros.min_filetes_merma != op["min_filetes"]:
+            parametros.min_filetes_merma = op["min_filetes"]
+            parametros.save()
         umbral_merma = float(services.config_vigente().umbral_merma_pct)
         capa = get_channel_layer()
         canal = async_to_sync(capa.new_channel)()
@@ -65,7 +80,7 @@ class Command(BaseCommand):
             eventos = []
             while True:
                 try:
-                    mensaje = await asyncio.wait_for(capa.receive(canal), timeout=0.05)
+                    mensaje = await asyncio.wait_for(capa.receive(canal), timeout=0.01)
                 except TimeoutError:
                     return eventos
                 eventos.append(mensaje.get("data", {}))

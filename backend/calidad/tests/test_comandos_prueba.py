@@ -53,3 +53,15 @@ def test_preparar_demo_no_duplica_datos():
     assert Usuario.objects.count() == 3 and LoteTurno.objects.count() == 2
     texto = salida.getvalue()
     assert "Motor de base de datos:" in texto and "auditoria_cambio: 1 filas" in texto
+
+
+def test_preparar_cp06_abre_el_turno_de_estres(config):
+    from calidad.models import LoteTurno, Usuario
+
+    salida = StringIO()
+    call_command("preparar_cp06", stdout=salida)
+    call_command("preparar_cp06", stdout=StringIO())  # repetible: cierra el turno anterior
+    turno = LoteTurno.objects.activos().get()
+    assert turno.codigo_lote == "CP06-ESTRES" and LoteTurno.objects.count() == 2
+    assert Usuario.objects.filter(username__startswith="cp06_").count() == 5
+    assert Usuario.objects.get(username="cp06_op1").check_password("PruebaCP06#2026")
