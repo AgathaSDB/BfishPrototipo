@@ -1,0 +1,43 @@
+"""Los comandos del plan de pruebas (CP-02, CP-03 e integridad) funcionan sobre una base de prueba."""
+
+import json
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def test_prueba_cp02_genera_evidencia_y_cumple(config, tmp_path):
+    call_command("prueba_cp02", salida=str(tmp_path), stdout=StringIO())
+    resultado = json.loads((tmp_path / "escenario_rbac.json").read_text(encoding="utf-8"))
+    assert resultado["operario"]["http"] == 403 and resultado["operario"]["sin_cambio"]
+    assert resultado["supervisor"]["persistido"] and resultado["auditoria_bd"]["filas_supervisor"] == 2
+    assert resultado["cumple"] is True
+    assert "Consulta SQL de auditoría" in (tmp_path / "escenario_rbac.txt").read_text(encoding="utf-8")
+
+
+def test_prueba_cp03_detecta_la_alerta_y_el_evento_ws(config, tmp_path):
+    call_command("prueba_cp03", salida=str(tmp_path), registros=30, defectuosos=3, stdout=StringIO())
+    resumen = json.loads((tmp_path / "resumen.json").read_text(encoding="utf-8"))
+    # Con 27 conformes y 3 defectuosos al final, la tasa supera 2 % en el registro 28 (1/28 = 3,6 %).
+    assert resumen["lotes_con_alerta"] == 1 and resumen["registro_alerta_por_lote"] == [28]
+    assert resumen["lotes_con_evento_ws"] == 1
+    assert (tmp_path / "tiempos_escritura.csv").read_text(encoding="utf-8").count("\n") == 31
+    assert "Merma Critica" in (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
+
+
+def test_prueba_cp03_por_lotes(config, tmp_path):
+    call_command("prueba_cp03", salida=str(tmp_path), registros=25, defectuosos=1, lotes=2, stdout=StringIO())
+    resumen = json.loads((tmp_path / "resumen_lotes.json").read_text(encoding="utf-8"))
+    assert resumen["lotes"] == 2 and resumen["registros_totales"] == 50
+    assert resumen["lotes_con_alerta"] == 2
+
+
+def test_prueba_integridad_sin_huerfanos(turno, cargar_filetes, tmp_path):
+    cargar_filetes(5, 1)
+    call_command("prueba_integridad", salida=str(tmp_path), stdout=StringIO())
+    texto = (tmp_path / "integridad_referencial.txt").read_text(encoding="utf-8")
+    assert "Total de registros huérfanos: 0" in texto
+    assert "registro_filete.id_turno -> lote_turno" in texto
