@@ -1,6 +1,6 @@
 # Resultados de las pruebas del prototipo Bfish
 
-Documento en construcción: se completa a medida que se ejecuta cada caso. Todos los valores salen de una ejecución real y tienen su archivo de evidencia en `evidencias/`. Entorno acordado por el equipo: Windows con Docker Desktop (PostgreSQL 16), Django y motor de visión por HTTP, sin Ubuntu Server, Nginx ni HTTPS (ver `evidencias/ADAPTACION_PRUEBAS.md`).
+Borrador de trabajo. La versión consolidada de CP-01, CP-02 y CP-03, con todas las corridas, está en `evidencias/RESULTADOS_PARA_INFORME.md` (10-12-2026). Todos los valores salen de una ejecución real y tienen su archivo de evidencia en `evidencias/`. Entorno acordado por el equipo: Windows con Docker Desktop (PostgreSQL 16), Django y motor de visión por HTTP, sin Ubuntu Server, Nginx ni HTTPS (ver `evidencias/ADAPTACION_PRUEBAS.md`).
 
 ## 1. Resumen
 
