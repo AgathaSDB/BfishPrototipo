@@ -144,6 +144,7 @@ def _valores_config(config: ConfiguracionUmbral) -> dict:
     }
 
 
+@transaction.atomic
 def nueva_config(usuario: Usuario, umbral_confianza, umbral_merma_pct) -> ConfiguracionUmbral:
     """Crea la nueva configuración vigente y deja la anterior como histórica."""
     config = ConfiguracionUmbral(
