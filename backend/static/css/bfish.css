@@ -96,6 +96,9 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 .riel-usuario .riel-rol { color: var(--texto-3); font-size: 0.85rem; margin-bottom: 10px; }
 
 .contenido { min-width: 0; padding: 26px 32px 40px; }
+.pie-licencia { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--linea-suave); color: var(--texto-3); font-size: 0.8rem; }
+.pie-licencia a { color: var(--texto-2); }
+.pie-licencia a:hover { color: var(--texto); }
 .cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .cabecera h1 { font-size: 1.65rem; margin: 0; }
 .cabecera p { color: var(--texto-2); margin: 4px 0 0; max-width: 64ch; }

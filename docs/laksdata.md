@@ -1,5 +1,10 @@
 # Uso del dataset público LaksData en el prototipo Bfish
 
+> **Dataset de la etapa inicial (pre-entrenamiento).** LaksData es el dataset con que se entrenó el modelo
+> vigente del prototipo (`vision/modelos/best.pt`, 04/12/2026). No es el dataset definitivo: el modelo final
+> debe reentrenarse y evaluarse con imágenes propias de Procesadora Bfish, que no se publican en este
+> repositorio por confidencialidad (ver la sección «Datos» del README).
+
 **Fuente:** Singh, A. P., Fenelon, M. A. A., Wold, J. P. y Leite, A. C. (2026). *LaksData: Comprehensive
 database of salmon fillets images for use in vision-based food automation applications.* Data in Brief, 66.
 https://doi.org/10.1016/j.dib.2026.112771 — Verificar la licencia de los archivos en DataverseNO antes de

@@ -33,6 +33,16 @@ datasets/
 *.onnx
 *.engine
 
+# Fotos y etiquetas de Procesadora Bfish: confidenciales, nunca se publican.
+# (datasets/ ya está excluida completa; estas reglas cubren otras ubicaciones locales.)
+datasets/bfish/
+datasets/capturas/
+**/datos_bfish/
+**/imagenes_bfish/
+**/etiquetas_bfish/
+**/Collected_in_Bfish/
+vision/entrenamiento/capturas/
+
 # Sistema
 .DS_Store
 .idea/

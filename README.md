@@ -178,6 +178,33 @@ Para arranque automático y respaldos nocturnos en Ubuntu Server 24.04, copie el
 
 ---
 
+## Datos
+
+**Origen de las imágenes del modelo vigente.** `vision/modelos/best.pt` (04/12/2026) se entrenó con el dataset
+público **LaksData** (Singh et al., 2026, *Data in Brief* 66, https://doi.org/10.1016/j.dib.2026.112771), con
+fotos de filetes de salmón tomadas en la planta Lerøy (Noruega) y en el laboratorio NMBU, más 150 imágenes con
+hematomas sintéticos. Aún no se entrena con imágenes de Procesadora Bfish. Detalle en `docs/laksdata.md`.
+
+**Clases del modelo** (`data.yaml` y `model.names` de `best.pt`): `0 filete`, `1 hematoma`, `2 espina`,
+`3 anomalia_corte`, `4 descoloracion`. `espina` y `anomalia_corte` no tienen ejemplos en LaksData.
+
+**Partición** (`datasets/laksdata_yolo`, por imagen, 80/20 con semilla fija):
+
+| Partición | Imágenes | Detalle |
+|---|---|---|
+| train | 776 | 566 Lerøy, 60 laboratorio NMBU y 150 con hematomas sintéticos |
+| val | 142 | Lerøy |
+| test | 0 | No existe: el KPI 1 debe medirse con imágenes propias de Bfish |
+
+Fuente: `evidencias/CP-04/AUDITORIA_PASO1.md`.
+
+**Confidencialidad.** Las imágenes y etiquetas que se capturen en Procesadora Bfish **no se publican** en este
+repositorio por confidencialidad de la empresa: sus carpetas están excluidas en `.gitignore` (`datasets/`,
+`datasets/bfish/`, `datasets/capturas/` y las carpetas `datos_bfish`, `imagenes_bfish` y `etiquetas_bfish`).
+Tampoco se versiona LaksData; antes de redistribuir sus archivos hay que verificar su licencia en DataverseNO.
+
+---
+
 ## Usuarios y roles (RBAC, ISO/IEC 27001 A.5.15 / A.8.2)
 
 | Rol | Puede |
@@ -275,3 +302,28 @@ incluye las imágenes de evidencia).
 * La merma que calcula el sistema es la **tasa de filetes descartados / filetes procesados** del turno; el KPI 4
   en kilogramos requiere el pesaje de la planta.
 * Las librerías del frontend se sirven localmente (la red de planta no tiene Internet).
+
+---
+
+## Licencia
+
+Este proyecto se publica bajo la **GNU Affero General Public License v3.0** (AGPL-3.0); el texto completo está
+en [`LICENSE`](LICENSE). Se eligió esta licencia porque el motor de visión usa **Ultralytics YOLOv8**, que se
+distribuye bajo AGPL-3.0.
+
+* **Código fuente para usuarios por red.** Quien use el sistema a través de la red (el Dashboard web) puede
+  obtener el código fuente completo en este repositorio: https://github.com/AgathaSDB/BfishPrototipo. El pie de
+  cada página del Dashboard muestra la licencia y el enlace.
+* **Componentes de terceros con licencias propias:**
+
+| Componente | Licencia |
+|---|---|
+| Ultralytics YOLOv8 | AGPL-3.0 |
+| Tipografía Barlow y Barlow Condensed (servidas localmente) | SIL Open Font License 1.1 |
+| Django, Django REST Framework, Channels, Daphne | BSD-3-Clause |
+| Bootstrap (servido localmente) | MIT |
+| PyTorch | BSD-3-Clause |
+| OpenCV | Apache-2.0 |
+| psycopg 3 | LGPL-3.0 |
+| PostgreSQL | PostgreSQL License |
+| Dataset LaksData (no se versiona) | Ver su ficha en DataverseNO |
