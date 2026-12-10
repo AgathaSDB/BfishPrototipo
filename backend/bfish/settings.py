@@ -100,7 +100,7 @@ else:
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Usuarios y autenticación (ISO 27001 A.5.15, A.8.2, A.8.5) ---
-AUTH_USER_MODEL = "calidad.UsuarioRoles"
+AUTH_USER_MODEL = "calidad.Usuario"
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",

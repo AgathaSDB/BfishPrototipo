@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# Nombres de clase del dataset (Roboflow/YOLO) -> categorías del backend.
+# Nombres de clase del dataset (Roboflow/YOLO) -> dominio de clase_defecto (Anexo 8).
 CLASE_FILETE = "filete"
 MAPA_DEFECTOS = {
     "hematoma": "Hematoma",
-    "espina": "Espina",
-    "anomalia_corte": "Anomalia de corte",
-    "descoloracion": "Descoloracion",
+    "espina": "Espina o agalla",
+    "anomalia_corte": "Anomalía de corte",
+    "descoloracion": "Descoloración",
 }
 CLASES_DATASET = [CLASE_FILETE, *MAPA_DEFECTOS.keys()]
 
@@ -73,6 +73,10 @@ class FileteInspeccionado:
     clase_defecto: str | None
     confianza_yolo: float
     bbox: tuple[float, float, float, float]
+    # Número de pieza único y persistente (id_track de Registro_Filete). El
+    # track_id de ByteTrack vuelve a 1 cada vez que el motor o la cámara se
+    # reinician, por eso no basta para garantizar UNIQUE (id_turno, id_track).
+    id_track: int = 0
     # Fotograma JPEG en base64 con el defecto marcado (solo filetes defectuosos).
     evidencia_jpg: str | None = field(default=None, repr=False)
 
@@ -80,6 +84,7 @@ class FileteInspeccionado:
         payload = {
             "tipo": "inferencia",
             "id_filete": self.id_filete,
+            "id_track": self.id_track or self.track_id,
             "track_id": self.track_id,
             "timestamp_captura": round(self.timestamp_captura_ms, 1),
             "resultado": self.resultado,

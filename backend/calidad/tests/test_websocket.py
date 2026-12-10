@@ -41,12 +41,12 @@ async def test_defecto_llega_en_tiempo_real(operario, turno):
             "resultado": "Defectuoso",
             "clase_defecto": "Hematoma",
             "confianza_yolo": 0.91,
-            "track_id": 4,
+            "id_track": 4,
         }
     )
     evento = await comunicador.receive_json_from(timeout=3)
     assert evento["evento"] == "defecto"
-    assert evento["clase_defecto"] == "Hematoma" and evento["track_id"] == 4
+    assert evento["clase_defecto"] == "Hematoma" and evento["id_track"] == 4
     assert evento["stats"]["defectuosos"] == 1
 
     await comunicador.send_json_to({"accion": "ping"})

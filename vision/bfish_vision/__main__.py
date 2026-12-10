@@ -18,7 +18,7 @@ import signal
 import time
 from dataclasses import replace
 
-from .agregador import AgregadorFiletes
+from .agregador import AgregadorFiletes, NumeradorTracks
 from .anotador import anotar, evidencia_base64
 from .emisor import EmisorHTTP, EmisorTCP
 from .fuentes import FuenteConmutable, especificacion_desde_config
@@ -107,6 +107,11 @@ def argumentos(argv=None) -> argparse.Namespace:
         default=e("VISION_TELEMETRIA", ""),
         help="CSV de telemetría por segundo (FPS, inferencia, CPU, RAM, GPU) para la prueba de estrés",
     )
+    p.add_argument(
+        "--contador-tracks",
+        default=e("VISION_CONTADOR_TRACKS", "logs/ultimo_id_track.txt"),
+        help="Archivo donde se guarda el último id_track emitido (sobrevive a reinicios)",
+    )
     p.add_argument("--mostrar", action="store_true", help="Abrir ventana local de OpenCV")
     return p.parse_args(argv)
 
@@ -122,6 +127,8 @@ def main(argv=None) -> int:
     iniciar_en_hilo(buffer, args.stream_host, args.stream_puerto)
 
     estado = {"umbral": args.umbral}
+    numerador = NumeradorTracks(args.contador_tracks)
+    logger.info("Último id_track emitido: %s (%s)", numerador.ultimo, args.contador_tracks)
     detector = None
     agregador: AgregadorFiletes | None = None
 
@@ -206,6 +213,7 @@ def main(argv=None) -> int:
                     modo=args.decision,
                     frames_decision=args.frames_decision,
                     confianza_minima_filete=args.confianza_filete,
+                    numerador=numerador,
                 )
 
             t0 = time.perf_counter()
@@ -230,7 +238,8 @@ def main(argv=None) -> int:
                 recientes[resultado.track_id] = (resultado, time.monotonic())
                 if resultado.resultado == "Defectuoso":
                     logger.info(
-                        "DEFECTO track=%s clase=%s conf=%.2f",
+                        "DEFECTO id_track=%s track=%s clase=%s conf=%.2f",
+                        resultado.id_track,
                         resultado.track_id,
                         resultado.clase_defecto,
                         resultado.confianza_yolo,

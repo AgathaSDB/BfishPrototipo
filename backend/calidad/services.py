@@ -13,32 +13,40 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import transaction
-from django.db.models import Avg, Count, F, Q
+from django.db import IntegrityError, models, transaction
+from django.db.models import Avg, Count, Q
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
+    AccionAuditoria,
     Alerta,
+    AuditoriaCambio,
     ClaseDefecto,
-    ConfiguracionSistema,
-    DecisionCorrectiva,
+    ConfiguracionUmbral,
     DisponibilidadTurno,
+    EntidadAuditada,
+    EstadoAlerta,
+    EstadoTurno,
     FuenteCamara,
     LoteTurno,
     MedidaCorrectiva,
+    NombreRol,
     NombreTurno,
+    ParametroOperacion,
     RegistroFilete,
     ResultadoFilete,
-    Rol,
+    ResultadoMedida,
     SeguimientoDefecto,
     TipoAlerta,
-    UsuarioRoles,
+    Usuario,
 )
 
 logger = logging.getLogger("bfish")
@@ -81,12 +89,94 @@ def notificar_al_confirmar(evento: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Auditoria_Cambio (control A.8.15) y umbrales vigentes
+# ---------------------------------------------------------------------------
+
+
+def _json(valor):
+    """Valores serializables para las columnas JSONB de Auditoria_Cambio."""
+    if isinstance(valor, Decimal):
+        return float(valor)
+    if isinstance(valor, datetime):
+        return valor.isoformat()
+    return valor
+
+
+def registrar_auditoria(
+    usuario: Usuario,
+    entidad: str,
+    id_registro,
+    accion: str,
+    nuevo: dict,
+    anterior: dict | None = None,
+) -> AuditoriaCambio:
+    """Inserta una fila en Auditoria_Cambio y la replica en logs/auditoria.log."""
+    fila = AuditoriaCambio.objects.create(
+        id_usuario=usuario,
+        entidad_afectada=entidad,
+        id_registro=str(id_registro),
+        accion=accion,
+        valor_anterior={k: _json(v) for k, v in anterior.items()} if anterior is not None else None,
+        valor_nuevo={k: _json(v) for k, v in nuevo.items()},
+    )
+    auditoria.info(
+        "AUDITORIA id=%s entidad=%s registro=%s accion=%s usuario=%s anterior=%s nuevo=%s",
+        fila.id_auditoria,
+        entidad,
+        fila.id_registro,
+        accion,
+        usuario.id_usuario,
+        fila.valor_anterior,
+        fila.valor_nuevo,
+    )
+    return fila
+
+
+def config_vigente() -> ConfiguracionUmbral:
+    """Umbrales vigentes (o los valores de diseño si aún no se define ninguno)."""
+    return ConfiguracionUmbral.objects.vigente_actual()
+
+
+def _valores_config(config: ConfiguracionUmbral) -> dict:
+    return {
+        "umbral_confianza": config.umbral_confianza,
+        "umbral_merma_pct": config.umbral_merma_pct,
+    }
+
+
+def nueva_config(usuario: Usuario, umbral_confianza, umbral_merma_pct) -> ConfiguracionUmbral:
+    """Crea la nueva configuración vigente y deja la anterior como histórica."""
+    config = ConfiguracionUmbral(
+        id_usuario=usuario,
+        umbral_confianza=Decimal(str(umbral_confianza)).quantize(Decimal("0.001")),
+        umbral_merma_pct=Decimal(str(umbral_merma_pct)).quantize(Decimal("0.01")),
+        vigente=True,
+    )
+    # Valida rangos antes de tocar la configuración vigente.
+    config.full_clean(validate_constraints=False)
+    anterior = ConfiguracionUmbral.objects.select_for_update().filter(vigente=True).first()
+    if anterior is not None:
+        anterior.vigente = False
+        anterior.save(update_fields=["vigente"])
+    config.save()
+    registrar_auditoria(
+        usuario,
+        EntidadAuditada.CONFIGURACION_UMBRAL,
+        config.id_config,
+        AccionAuditoria.MODIFICAR if anterior else AccionAuditoria.CREAR,
+        {"id_config": config.id_config, **_valores_config(config)},
+        {"id_config": anterior.id_config, **_valores_config(anterior)} if anterior else None,
+    )
+    return config
+
+
+# ---------------------------------------------------------------------------
 # Turnos (Proceso 1 y cierre del Proceso 3)
 # ---------------------------------------------------------------------------
 
 
 def obtener_turno_activo() -> LoteTurno | None:
-    return LoteTurno.objects.activos().select_related("id_usuario").first()
+    return LoteTurno.objects.activos().select_related("id_usuario", "id_config").first()
 
 
 def turno_para_instante(instante: datetime) -> LoteTurno | None:
@@ -99,36 +189,89 @@ def turno_para_instante(instante: datetime) -> LoteTurno | None:
     )
 
 
+def _valores_turno(turno: LoteTurno) -> dict:
+    return {
+        "codigo_lote": turno.codigo_lote,
+        "nombre_turno": turno.nombre_turno,
+        "id_config": turno.id_config_id,
+        "estado": turno.estado,
+        "fecha_inicio": turno.fecha_inicio,
+        "fecha_cierre": turno.fecha_cierre,
+        "merma_balanza_kg": turno.merma_balanza_kg,
+    }
+
+
 @transaction.atomic
-def abrir_turno(usuario: UsuarioRoles, nombre_turno: str) -> LoteTurno:
-    """Registra la apertura del lote/turno y habilita la línea."""
+def abrir_turno(usuario: Usuario, nombre_turno: str, codigo_lote: str) -> LoteTurno:
+    """Registra la apertura del lote/turno con los umbrales vigentes (CU-04)."""
     if not usuario.es_supervisor:
         raise PermissionError("Solo Supervisor o Administrador pueden abrir turnos.")
-    # Bloqueo del registro de configuración como semáforo de apertura.
-    ConfiguracionSistema.actual()
-    ConfiguracionSistema.objects.select_for_update().get(pk=1)
     if LoteTurno.objects.activos().exists():
         raise ErrorNegocio("Ya existe un turno abierto. Ciérrelo antes de abrir otro.")
     nombre = (nombre_turno or "").strip()
     if nombre not in NombreTurno.values:
         raise ErrorNegocio("Seleccione el turno: Turno A o Turno B.")
-    turno = LoteTurno.objects.create(id_usuario=usuario, nombre_turno=nombre)
-    auditoria.info("APERTURA_TURNO turno=%s usuario=%s", turno.id_turno, usuario.id_usuario)
+    codigo = (codigo_lote or "").strip()
+    if not codigo:
+        raise ErrorNegocio("Escriba el código del lote de producción.")
+    config = config_vigente()
+    if config.pk is None:
+        # Primera apertura: se registran los umbrales de diseño como vigentes.
+        config = nueva_config(usuario, config.umbral_confianza, config.umbral_merma_pct)
+    turno = LoteTurno(id_usuario=usuario, id_config=config, codigo_lote=codigo, nombre_turno=nombre)
+    try:
+        turno.full_clean(exclude=["id_usuario", "id_config"], validate_constraints=False)
+    except ValidationError as exc:
+        raise ErrorNegocio(
+            "Código de lote no válido: hasta 20 letras, números, punto, guion o barra, sin espacios."
+        ) from exc
+    try:
+        with transaction.atomic():
+            turno.save()
+    except IntegrityError as exc:
+        # El índice único parcial impide dos turnos abiertos aunque lleguen a la vez.
+        raise ErrorNegocio("Ya existe un turno abierto. Ciérrelo antes de abrir otro.") from exc
+    registrar_auditoria(
+        usuario, EntidadAuditada.LOTE_TURNO, turno.id_turno, AccionAuditoria.CREAR, _valores_turno(turno)
+    )
     notificar_al_confirmar({"evento": "turno", "estado": "abierto", **resumen_turno(turno)})
     return turno
 
 
+def _merma_kg(valor) -> Decimal | None:
+    if valor in (None, ""):
+        return None
+    try:
+        kg = Decimal(str(valor).replace(",", ".")).quantize(Decimal("0.01"))
+    except ArithmeticError as exc:
+        raise ErrorNegocio("La merma de balanza debe ser un número en kilogramos.") from exc
+    if kg < 0 or kg >= Decimal("1000000"):
+        raise ErrorNegocio("La merma de balanza debe estar entre 0 y 999.999,99 kg.")
+    return kg
+
+
 @transaction.atomic
-def cerrar_turno(turno: LoteTurno, usuario: UsuarioRoles) -> LoteTurno:
-    """Cierra el turno y consolida las métricas (registro de auditoría)."""
+def cerrar_turno(turno: LoteTurno, usuario: Usuario, merma_balanza_kg=None) -> LoteTurno:
+    """Cierra el turno, cierra sus alertas y consolida las métricas (auditoría)."""
     if not usuario.es_supervisor:
         raise PermissionError("Solo Supervisor o Administrador pueden cerrar turnos.")
     turno = LoteTurno.objects.select_for_update().get(pk=turno.pk)
     if not turno.activo:
         raise ErrorNegocio("El turno ya se encuentra cerrado.")
-    turno.total_filetes = turno.filetes.count()
+    anterior = _valores_turno(turno)
     turno.fecha_cierre = timezone.now()
-    turno.save(update_fields=["total_filetes", "fecha_cierre"])
+    turno.estado = EstadoTurno.CERRADO
+    turno.merma_balanza_kg = _merma_kg(merma_balanza_kg)
+    turno.save(update_fields=["fecha_cierre", "estado", "merma_balanza_kg"])
+    turno.alertas.exclude(estado=EstadoAlerta.CERRADA).update(estado=EstadoAlerta.CERRADA)
+    registrar_auditoria(
+        usuario,
+        EntidadAuditada.LOTE_TURNO,
+        turno.id_turno,
+        AccionAuditoria.MODIFICAR,
+        _valores_turno(turno),
+        anterior,
+    )
     stats = estadisticas_turno(turno)
     auditoria.info(
         "CIERRE_TURNO turno=%s usuario=%s total=%s merma=%.2f%%",
@@ -138,6 +281,31 @@ def cerrar_turno(turno: LoteTurno, usuario: UsuarioRoles) -> LoteTurno:
         stats["tasa_merma"],
     )
     notificar_al_confirmar({"evento": "turno", "estado": "cerrado", **resumen_turno(turno)})
+    return turno
+
+
+@transaction.atomic
+def registrar_merma_balanza(turno: LoteTurno, usuario: Usuario, merma_balanza_kg) -> LoteTurno:
+    """Registra o corrige el pesaje de merma en balanza de un turno (KPI 4)."""
+    if not usuario.es_supervisor:
+        raise PermissionError("Solo Supervisor o Administrador registran el pesaje.")
+    turno = LoteTurno.objects.select_for_update().get(pk=turno.pk)
+    kg = _merma_kg(merma_balanza_kg)
+    if kg is None:
+        raise ErrorNegocio("Escriba la merma pesada en kilogramos.")
+    if kg == turno.merma_balanza_kg:
+        return turno
+    anterior = _valores_turno(turno)
+    turno.merma_balanza_kg = kg
+    turno.save(update_fields=["merma_balanza_kg"])
+    registrar_auditoria(
+        usuario,
+        EntidadAuditada.LOTE_TURNO,
+        turno.id_turno,
+        AccionAuditoria.MODIFICAR,
+        _valores_turno(turno),
+        anterior,
+    )
     return turno
 
 
@@ -156,16 +324,20 @@ def estadisticas_turno(turno: LoteTurno) -> dict:
         .annotate(n=Count("id_filete"))
     ):
         por_clase[fila["clase_defecto"]] = fila["n"]
-    config = ConfiguracionSistema.actual()
+    # Turno abierto: rige la configuración vigente (puede ajustarse durante el
+    # turno). Turno cerrado: la configuración con que se abrió.
+    config = config_vigente() if turno.activo else turno.id_config
+    umbral = float(config.umbral_merma_pct)
+    minimo = ParametroOperacion.actual().min_filetes_merma
     tasa = round(defectuosos * 100.0 / total, 2) if total else 0.0
     return {
         "total": total,
         "defectuosos": defectuosos,
         "conformes": total - defectuosos,
         "tasa_merma": tasa,
-        "umbral_merma": config.umbral_merma,
+        "umbral_merma": umbral,
         "por_clase": por_clase,
-        "merma_superada": total >= config.min_filetes_merma and tasa > config.umbral_merma,
+        "merma_superada": total >= minimo and tasa > umbral,
     }
 
 
@@ -175,7 +347,9 @@ def resumen_turno(turno: LoteTurno | None) -> dict:
     return {
         "turno": {
             "id_turno": turno.id_turno,
+            "codigo_lote": turno.codigo_lote,
             "nombre_turno": turno.nombre_turno,
+            "estado": turno.estado,
             "fecha_inicio": turno.fecha_inicio.isoformat(),
             "fecha_cierre": turno.fecha_cierre.isoformat() if turno.fecha_cierre else None,
             "responsable": turno.id_usuario.username,
@@ -199,7 +373,7 @@ class Inferencia:
     resultado: str
     clase_defecto: str | None
     confianza_yolo: float
-    track_id: int | None
+    id_track: int
     evidencia: bytes | None = None
 
 
@@ -245,7 +419,15 @@ def validar_inferencia(payload: dict) -> Inferencia:
             raise ErrorValidacion(f"Clase de defecto desconocida: {clase}")
     else:
         clase = None
-    track = payload.get("track_id")
+    # id_track: identificador ByteTrack único dentro del turno (RF5). Los motores
+    # anteriores solo enviaban track_id; se acepta como respaldo.
+    track = payload.get("id_track", payload.get("track_id"))
+    try:
+        id_track = int(track)
+    except (TypeError, ValueError) as exc:
+        raise ErrorValidacion("Falta id_track (identificador de seguimiento ByteTrack).") from exc
+    if not 0 <= id_track <= 2_147_483_647:
+        raise ErrorValidacion("id_track fuera de rango.")
     return Inferencia(
         id_filete=id_filete,
         timestamp_captura=datetime.fromtimestamp(ts_ms / 1000.0, tz=UTC),
@@ -253,7 +435,7 @@ def validar_inferencia(payload: dict) -> Inferencia:
         resultado=resultado,
         clase_defecto=clase,
         confianza_yolo=confianza,
-        track_id=int(track) if track is not None else None,
+        id_track=id_track,
         evidencia=decodificar_evidencia(payload.get("evidencia_jpg"))
         if resultado == ResultadoFilete.DEFECTUOSO
         else None,
@@ -264,38 +446,46 @@ def validar_inferencia(payload: dict) -> Inferencia:
 def procesar_inferencia(payload: dict) -> dict:
     """Persiste un filete inspeccionado, emite alertas y evalúa la merma.
 
-    Es idempotente respecto de id_filete: reenviar el mismo payload (por
-    ejemplo, desde el buffer en disco) no duplica registros.
+    Es idempotente: reenviar el mismo payload (por ejemplo, desde el buffer en
+    disco) no duplica registros, y una pieza ya contada en el turno con el
+    mismo id_track se rechaza (UNIQUE id_turno, id_track).
     """
     inf = validar_inferencia(payload)
     turno = turno_para_instante(inf.timestamp_captura)
     if turno is None:
         return {"registrado": False, "motivo": "sin_turno_activo"}
-
-    registro, creado = RegistroFilete.objects.get_or_create(
-        id_filete=inf.id_filete,
-        defaults={
-            "id_turno": turno,
-            "timestamp_captura": inf.timestamp_captura,
-            "resultado": inf.resultado,
-            "clase_defecto": inf.clase_defecto,
-            "confianza_yolo": inf.confianza_yolo,
-        },
-    )
-    if not creado:
+    if RegistroFilete.objects.filter(pk=inf.id_filete).exists():
         return {"registrado": False, "motivo": "duplicado"}
+    if RegistroFilete.objects.filter(id_turno=turno, id_track=inf.id_track).exists():
+        logger.warning("Pieza ya contada: turno=%s id_track=%s", turno.id_turno, inf.id_track)
+        return {"registrado": False, "motivo": "id_track_duplicado"}
 
-    LoteTurno.objects.filter(pk=turno.pk).update(total_filetes=F("total_filetes") + 1)
+    try:
+        with transaction.atomic():
+            registro = RegistroFilete.objects.create(
+                id_filete=inf.id_filete,
+                id_turno=turno,
+                id_track=inf.id_track,
+                timestamp_captura=inf.timestamp_captura,
+                resultado=inf.resultado,
+                clase_defecto=inf.clase_defecto,
+                confianza_yolo=Decimal(str(inf.confianza_yolo)).quantize(Decimal("0.001")),
+            )
+    except IntegrityError:
+        # Otro proceso registró la misma pieza en paralelo.
+        return {"registrado": False, "motivo": "duplicado"}
 
     alerta_unitaria = None
     seguimiento = None
     if inf.resultado == ResultadoFilete.DEFECTUOSO:
         alerta_unitaria = Alerta.objects.create(
             id_turno=turno,
-            tipo_alerta=TipoAlerta.DEFECTO_UNITARIO,
-            umbral_disparado=inf.confianza_yolo,
+            id_filete=registro,
+            tipo_alerta=TipoAlerta.DEFECTO,
+            valor_detectado=_pct(registro.confianza_yolo * 100),
+            umbral_disparado=_pct(config_vigente().umbral_confianza * 100),
         )
-        seguimiento = SeguimientoDefecto(filete=registro, alerta=alerta_unitaria)
+        seguimiento = SeguimientoDefecto(filete=registro)
         if inf.evidencia:
             seguimiento.evidencia.save(f"{registro.id_filete}.jpg", ContentFile(inf.evidencia), save=False)
         seguimiento.save()
@@ -306,10 +496,10 @@ def procesar_inferencia(payload: dict) -> dict:
     evento = {
         "evento": "defecto" if alerta_unitaria else "filete",
         "id_filete": str(registro.id_filete),
-        "track_id": inf.track_id,
+        "id_track": inf.id_track,
         "resultado": inf.resultado,
         "clase_defecto": inf.clase_defecto,
-        "confianza_yolo": round(inf.confianza_yolo, 3),
+        "confianza_yolo": float(registro.confianza_yolo),
         "ts_captura_ms": inf.ts_captura_ms,
         "id_alerta": alerta_unitaria.id_alerta if alerta_unitaria else None,
         "timestamp_captura": inf.timestamp_captura.isoformat(),
@@ -323,6 +513,11 @@ def procesar_inferencia(payload: dict) -> dict:
     return {"registrado": True, "id_turno": turno.id_turno, "stats": stats}
 
 
+def _pct(valor) -> Decimal:
+    """Porcentaje con dos decimales (columnas NUMERIC(5,2) de Alerta)."""
+    return Decimal(str(valor)).quantize(Decimal("0.01"))
+
+
 def evaluar_merma(turno: LoteTurno, stats: dict | None = None) -> Alerta | None:
     """Escala una alerta de Merma Crítica cuando la tasa supera el umbral.
 
@@ -332,28 +527,30 @@ def evaluar_merma(turno: LoteTurno, stats: dict | None = None) -> Alerta | None:
     * Tras registrar la medida, se espera otro bloque de min_filetes_merma
       filetes antes de volver a escalar.
     """
-    config = ConfiguracionSistema.actual()
+    minimo = ParametroOperacion.actual().min_filetes_merma
     stats = stats or estadisticas_turno(turno)
     if not stats["merma_superada"]:
         return None
-    ultima = turno.alertas.filter(tipo_alerta=TipoAlerta.MERMA_CRITICA).order_by("-timestamp_alerta").first()
+    ultima = turno.alertas.filter(tipo_alerta=TipoAlerta.MERMA).order_by("-timestamp_alerta").first()
     if ultima is not None:
-        medida = MedidaCorrectiva.objects.filter(alerta=ultima).first()
+        medida = MedidaCorrectiva.objects.filter(id_alerta=ultima).first()
         if medida is None:
             return None
-        nuevos = turno.filetes.filter(timestamp_captura__gt=medida.timestamp).count()
-        if nuevos < config.min_filetes_merma:
+        nuevos = turno.filetes.filter(timestamp_captura__gt=medida.fecha_registro).count()
+        if nuevos < minimo:
             return None
     alerta = Alerta.objects.create(
         id_turno=turno,
-        tipo_alerta=TipoAlerta.MERMA_CRITICA,
-        umbral_disparado=stats["tasa_merma"],
+        tipo_alerta=TipoAlerta.MERMA,
+        valor_detectado=_pct(stats["tasa_merma"]),
+        umbral_disparado=_pct(stats["umbral_merma"]),
     )
     auditoria.warning(
-        "MERMA_CRITICA turno=%s tasa=%.2f%% umbral=%.2f%%",
+        "MERMA_CRITICA alerta=%s turno=%s tasa=%.2f%% umbral=%.2f%%",
+        alerta.id_alerta,
         turno.id_turno,
         stats["tasa_merma"],
-        config.umbral_merma,
+        stats["umbral_merma"],
     )
     return alerta
 
@@ -378,7 +575,8 @@ def serializar_filete(filete: RegistroFilete) -> dict:
         "id_filete": str(filete.id_filete),
         "resultado": filete.resultado,
         "clase_defecto": filete.clase_defecto,
-        "confianza_yolo": round(filete.confianza_yolo, 3),
+        "id_track": filete.id_track,
+        "confianza_yolo": float(filete.confianza_yolo),
         "timestamp_captura": filete.timestamp_captura.isoformat(),
         "evidencia_url": url_evidencia(seguimiento),
         "retirado": bool(seguimiento and seguimiento.retirado_en),
@@ -386,22 +584,29 @@ def serializar_filete(filete: RegistroFilete) -> dict:
     }
 
 
+def medida_de(alerta: Alerta) -> MedidaCorrectiva | None:
+    try:
+        return alerta.medida_correctiva
+    except MedidaCorrectiva.DoesNotExist:
+        return None
+
+
 def serializar_alerta(alerta: Alerta) -> dict:
-    medida = getattr(alerta, "medida_correctiva", None)
+    medida = medida_de(alerta)
     datos = {
         "id_alerta": alerta.id_alerta,
         "id_turno": alerta.id_turno_id,
+        "id_filete": str(alerta.id_filete_id) if alerta.id_filete_id else None,
         "tipo_alerta": alerta.tipo_alerta,
-        "umbral_disparado": round(alerta.umbral_disparado, 3),
+        "valor_detectado": float(alerta.valor_detectado),
+        "umbral_disparado": float(alerta.umbral_disparado),
+        "estado": alerta.estado,
         "timestamp_alerta": alerta.timestamp_alerta.isoformat(),
-        "usuario": alerta.id_usuario.username if alerta.id_usuario else None,
+        "usuario": medida.id_usuario.username if medida else None,
         "gestionada": medida is not None,
     }
-    if alerta.tipo_alerta == TipoAlerta.DEFECTO_UNITARIO:
-        try:
-            datos["filete"] = serializar_filete(alerta.seguimiento.filete)
-        except SeguimientoDefecto.DoesNotExist:
-            pass
+    if alerta.tipo_alerta == TipoAlerta.DEFECTO and alerta.id_filete_id:
+        datos["filete"] = serializar_filete(alerta.id_filete)
     return datos
 
 
@@ -409,7 +614,7 @@ def alertas_recientes(turno: LoteTurno | None, desde_id: int = 0, limite: int = 
     if turno is None:
         return []
     qs = (
-        turno.alertas.select_related("id_usuario", "medida_correctiva", "seguimiento__filete")
+        turno.alertas.select_related("medida_correctiva__id_usuario", "id_filete__seguimiento")
         .filter(id_alerta__gt=desde_id)
         .order_by("-id_alerta")[:limite]
     )
@@ -457,7 +662,7 @@ def indicadores_turno(turno: LoteTurno) -> dict:
         "latencia_promedio_ms": round(sum(latencias) / len(latencias)) if latencias else None,
         "latencia_p95_ms": round(p95) if p95 is not None else None,
         "mediciones_latencia": len(latencias),
-        "fallas_camara": turno.alertas.filter(tipo_alerta=TipoAlerta.FALLA_CAMARA).count(),
+        "fallas_camara": desconexiones_camara(turno),
         "disponibilidad_pct": disponibilidad_pct(turno),
     }
 
@@ -469,57 +674,57 @@ def indicadores_turno(turno: LoteTurno) -> dict:
 
 @transaction.atomic
 def ajustar_umbrales(
-    usuario: UsuarioRoles,
-    umbral_confianza: float,
-    umbral_merma: float,
+    usuario: Usuario,
+    umbral_confianza,
+    umbral_merma_pct,
     min_filetes_merma: int,
-) -> ConfiguracionSistema:
-    """Modifica los umbrales con trazabilidad de usuario y marca temporal."""
+) -> ConfiguracionUmbral:
+    """Modifica los umbrales con trazabilidad en Auditoria_Cambio (CU-15).
+
+    Un cambio de umbral crea una nueva Configuracion_Umbral vigente; la
+    anterior queda como histórica y los turnos ya abiertos la conservan.
+    """
     if not usuario.es_supervisor:
         raise PermissionError("Solo Supervisor o Administrador pueden ajustar umbrales.")
-    config = ConfiguracionSistema.objects.select_for_update().get(pk=ConfiguracionSistema.actual().pk)
-    cambios = {
-        "umbral_confianza": (config.umbral_confianza, float(umbral_confianza)),
-        "umbral_merma": (config.umbral_merma, float(umbral_merma)),
-        "min_filetes_merma": (config.min_filetes_merma, int(min_filetes_merma)),
-    }
-    for campo, (_, nuevo) in cambios.items():
-        setattr(config, campo, nuevo)
-    config.actualizado_por = usuario
-    config.full_clean()
-    config.save()
+    actual = config_vigente()
+    nueva_confianza = Decimal(str(umbral_confianza)).quantize(Decimal("0.001"))
+    nueva_merma = Decimal(str(umbral_merma_pct)).quantize(Decimal("0.01"))
+    config = actual
+    if (
+        actual.pk is None
+        or nueva_confianza != actual.umbral_confianza
+        or nueva_merma != actual.umbral_merma_pct
+    ):
+        config = nueva_config(usuario, nueva_confianza, nueva_merma)
 
-    turno = obtener_turno_activo()
-    for campo, (anterior, nuevo) in cambios.items():
-        if anterior == nuevo:
-            continue
+    parametros = ParametroOperacion.actual()
+    if parametros.min_filetes_merma != int(min_filetes_merma):
         auditoria.info(
-            "AJUSTE_UMBRAL campo=%s anterior=%s nuevo=%s usuario=%s",
-            campo,
-            anterior,
-            nuevo,
+            "AJUSTE_PARAMETRO campo=min_filetes_merma anterior=%s nuevo=%s usuario=%s",
+            parametros.min_filetes_merma,
+            int(min_filetes_merma),
             usuario.id_usuario,
         )
-        if turno is not None and campo != "min_filetes_merma":
-            Alerta.objects.create(
-                id_turno=turno,
-                id_usuario=usuario,
-                tipo_alerta=TipoAlerta.AJUSTE_UMBRAL,
-                umbral_disparado=nuevo,
-            )
-    notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(config)})
+        parametros.min_filetes_merma = int(min_filetes_merma)
+        parametros.actualizado_por = usuario
+        parametros.save()
+    notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(config, parametros)})
     return config
 
 
-def configuracion_publica(config: ConfiguracionSistema | None = None) -> dict:
+def configuracion_publica(
+    config: ConfiguracionUmbral | None = None, parametros: ParametroOperacion | None = None
+) -> dict:
     """Configuración vigente. El motor de visión la recibe en cada acuse."""
-    config = config or ConfiguracionSistema.actual()
+    config = config or config_vigente()
+    parametros = parametros or ParametroOperacion.actual()
     return {
-        "umbral_confianza": config.umbral_confianza,
-        "umbral_merma": config.umbral_merma,
-        "min_filetes_merma": config.min_filetes_merma,
-        "fuente_camara": config.fuente_camara,
-        "telefono_url": config.telefono_direccion,
+        "id_config": config.id_config,
+        "umbral_confianza": float(config.umbral_confianza),
+        "umbral_merma": float(config.umbral_merma_pct),
+        "min_filetes_merma": parametros.min_filetes_merma,
+        "fuente_camara": parametros.fuente_camara,
+        "telefono_url": parametros.telefono_direccion,
     }
 
 
@@ -539,17 +744,17 @@ def normalizar_direccion_telefono(direccion: str) -> str:
 
 
 @transaction.atomic
-def cambiar_camara(usuario: UsuarioRoles, fuente: str, direccion_telefono: str = "") -> ConfiguracionSistema:
+def cambiar_camara(usuario: Usuario, fuente: str, direccion_telefono: str = "") -> ParametroOperacion:
     """Selecciona la cámara del motor de visión (webcam del computador o teléfono).
 
     Disponible para todos los perfiles (también Operario): si la cámara del
     teléfono falla en plena línea, el operario puede pasar a la webcam.
     """
-    if not usuario.tiene_rol_minimo(Rol.OPERARIO):
+    if not usuario.tiene_rol_minimo(NombreRol.OPERARIO):
         raise PermissionError("La cuenta debe estar habilitada para cambiar la cámara.")
     if fuente not in FuenteCamara.values:
         raise ErrorNegocio("Cámara no válida.")
-    config = ConfiguracionSistema.objects.select_for_update().get(pk=ConfiguracionSistema.actual().pk)
+    config = ParametroOperacion.objects.select_for_update().get(pk=ParametroOperacion.actual().pk)
     url = normalizar_direccion_telefono(direccion_telefono)
     if fuente == FuenteCamara.TELEFONO:
         url = url or config.telefono_direccion
@@ -568,37 +773,51 @@ def cambiar_camara(usuario: UsuarioRoles, fuente: str, direccion_telefono: str =
         config.telefono_direccion,
         usuario.id_usuario,
     )
-    notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(config)})
+    notificar_al_confirmar({"evento": "configuracion", **configuracion_publica(parametros=config)})
     return config
 
 
 @transaction.atomic
 def registrar_medida_correctiva(
-    usuario: UsuarioRoles, alerta: Alerta, decision: str, descripcion: str
+    usuario: Usuario, alerta: Alerta, causa: str, accion_aplicada: str, resultado: str
 ) -> MedidaCorrectiva:
-    """Registra la acción del Supervisor ante una Merma Crítica (Proceso 3)."""
+    """Registra la medida del Supervisor ante una alerta de merma (CU-08, Proceso 3)."""
     if not usuario.es_supervisor:
         raise PermissionError("Solo Supervisor o Administrador registran medidas.")
-    if alerta.tipo_alerta != TipoAlerta.MERMA_CRITICA:
-        raise ErrorNegocio("Solo las alertas de Merma Crítica requieren medida correctiva.")
-    if MedidaCorrectiva.objects.filter(alerta=alerta).exists():
+    alerta = Alerta.objects.select_for_update().get(pk=alerta.pk)
+    if alerta.tipo_alerta != TipoAlerta.MERMA:
+        raise ErrorNegocio("Solo las alertas de merma requieren medida correctiva.")
+    if MedidaCorrectiva.objects.filter(id_alerta=alerta).exists():
         raise ErrorNegocio("La alerta ya cuenta con una medida correctiva.")
-    if decision not in DecisionCorrectiva.values:
-        raise ErrorNegocio("Decisión no válida.")
-    if not (descripcion or "").strip():
-        raise ErrorNegocio("Describa la medida aplicada.")
+    if resultado not in ResultadoMedida.values:
+        raise ErrorNegocio("Resultado no válido.")
+    causa, accion_aplicada = (causa or "").strip(), (accion_aplicada or "").strip()
+    if not causa or not accion_aplicada:
+        raise ErrorNegocio("Indique la causa probable y la acción aplicada.")
     medida = MedidaCorrectiva.objects.create(
-        alerta=alerta, usuario=usuario, decision=decision, descripcion=descripcion.strip()
+        id_alerta=alerta,
+        id_usuario=usuario,
+        causa=causa[:200],
+        accion_aplicada=accion_aplicada[:250],
+        resultado=resultado,
     )
-    Alerta.objects.filter(pk=alerta.pk, id_usuario__isnull=True).update(id_usuario=usuario)
-    auditoria.info(
-        "MEDIDA_CORRECTIVA alerta=%s decision=%s usuario=%s",
-        alerta.id_alerta,
-        decision,
-        usuario.id_usuario,
+    if alerta.estado == EstadoAlerta.ACTIVA:
+        alerta.estado = EstadoAlerta.ATENDIDA
+        alerta.save(update_fields=["estado"])
+    registrar_auditoria(
+        usuario,
+        EntidadAuditada.MEDIDA_CORRECTIVA,
+        medida.id_medida,
+        AccionAuditoria.CREAR,
+        {
+            "id_alerta": alerta.id_alerta,
+            "causa": medida.causa,
+            "accion_aplicada": medida.accion_aplicada,
+            "resultado": medida.resultado,
+        },
     )
     notificar_al_confirmar(
-        {"evento": "medida_correctiva", "id_alerta": alerta.id_alerta, "decision": decision}
+        {"evento": "medida_correctiva", "id_alerta": alerta.id_alerta, "resultado": resultado}
     )
     return medida
 
@@ -623,7 +842,9 @@ def registrar_estado_motor(payload: dict) -> dict:
         acumular_disponibilidad(turno, estado["camara"])
     if anterior == "conectada" and estado["camara"] == "desconectada":
         if turno is not None:
-            Alerta.objects.create(id_turno=turno, tipo_alerta=TipoAlerta.FALLA_CAMARA, umbral_disparado=0.0)
+            DisponibilidadTurno.objects.filter(turno=turno).update(
+                desconexiones_camara=models.F("desconexiones_camara") + 1
+            )
         auditoria.error("CAMARA_DESCONECTADA fuente=%s", estado["fuente"])
     notificar(estado)
     return estado
@@ -647,6 +868,13 @@ def acumular_disponibilidad(
     disp.ultimo_estado = camara
     disp.save()
     return disp
+
+
+def desconexiones_camara(turno: LoteTurno) -> int:
+    return (
+        DisponibilidadTurno.objects.filter(turno=turno).values_list("desconexiones_camara", flat=True).first()
+        or 0
+    )
 
 
 def disponibilidad_pct(turno: LoteTurno, ahora: datetime | None = None) -> float | None:
@@ -692,9 +920,9 @@ TIEMPO_REACCION_MAX_MS = 10 * 60 * 1000
 
 
 @transaction.atomic
-def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) -> SeguimientoDefecto:
+def registrar_retiro(usuario: Usuario, id_filete, tiempo_reaccion_ms=None) -> SeguimientoDefecto:
     """El operario confirma que retiró de la cinta la pieza defectuosa (Proceso 2, paso 4)."""
-    if not usuario.tiene_rol_minimo(Rol.OPERARIO):
+    if not usuario.tiene_rol_minimo(NombreRol.OPERARIO):
         raise PermissionError("La cuenta debe estar habilitada para confirmar retiros.")
     try:
         filete = RegistroFilete.objects.get(pk=uuid.UUID(str(id_filete)))
@@ -717,6 +945,7 @@ def registrar_retiro(usuario: UsuarioRoles, id_filete, tiempo_reaccion_ms=None) 
     seguimiento.retirado_por = usuario
     seguimiento.tiempo_reaccion_ms = round(reaccion, 1) if reaccion is not None else None
     seguimiento.save(update_fields=["retirado_en", "retirado_por", "tiempo_reaccion_ms"])
+    filete.alertas.filter(estado=EstadoAlerta.ACTIVA).update(estado=EstadoAlerta.ATENDIDA)
     auditoria.info(
         "RETIRO_PIEZA filete=%s reaccion_ms=%s usuario=%s",
         filete.id_filete,
@@ -928,9 +1157,7 @@ def estado_linea(turno: LoteTurno | None, stats: dict | None, tarjetas: list[dic
             ),
         }
     merma = next(t for t in tarjetas if t["clave"] == "merma")
-    pendientes = turno.alertas.filter(
-        tipo_alerta=TipoAlerta.MERMA_CRITICA, medida_correctiva__isnull=True
-    ).exists()
+    pendientes = turno.alertas.filter(tipo_alerta=TipoAlerta.MERMA, medida_correctiva__isnull=True).exists()
     total = stats["total"]
     inspeccionados = _plural(total, "filete inspeccionado", "filetes inspeccionados")
     resumen = f"{inspeccionados}, {stats['defectuosos']} con defectos."
@@ -943,7 +1170,7 @@ def estado_linea(turno: LoteTurno | None, stats: dict | None, tarjetas: list[dic
             ),
         }
     if merma["estado"] == EN_RIESGO:
-        minimo = ConfiguracionSistema.actual().min_filetes_merma
+        minimo = ParametroOperacion.actual().min_filetes_merma
         if total < minimo:
             return {
                 "nivel": "aviso",
@@ -976,9 +1203,8 @@ def panel_turno(turno: LoteTurno | None, stats: dict | None = None) -> dict:
         return {"estado": estado_linea(None, None, []), "tarjetas": []}
     stats = stats or estadisticas_turno(turno)
     ind = indicadores_turno(turno)
-    config = ConfiguracionSistema.actual()
     tarjetas = [
-        tarjeta_merma(stats, config.min_filetes_merma),
+        tarjeta_merma(stats, ParametroOperacion.actual().min_filetes_merma),
         tarjeta_latencia(ind),
         tarjeta_retiro(ind),
         tarjeta_disponibilidad(ind),
@@ -986,12 +1212,7 @@ def panel_turno(turno: LoteTurno | None, stats: dict | None = None) -> dict:
     return {"estado": estado_linea(turno, stats, tarjetas), "tarjetas": tarjetas}
 
 
-ETIQUETA_DEFECTO = {
-    ClaseDefecto.HEMATOMA: "Hematoma",
-    ClaseDefecto.ESPINA: "Espina o agalla",
-    ClaseDefecto.CORTE: "Anomalía de corte",
-    ClaseDefecto.DESCOLORACION: "Descoloración",
-}
+ETIQUETA_DEFECTO = {clase.value: clase.label for clase in ClaseDefecto}
 
 
 def defectos_por_tipo(por_clase: dict) -> list[dict]:

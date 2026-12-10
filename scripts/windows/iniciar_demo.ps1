@@ -43,6 +43,14 @@ $env:STREAM_URL = "http://localhost:8001/stream.mjpg"
 
 # Base de datos al dia (nuevas tablas o columnas) y camara inicial.
 Push-Location (Join-Path $Raiz "backend")
+& $VPy manage.py verificar_esquema
+if ($LASTEXITCODE -ne 0) {
+    Pop-Location
+    Write-Host ""
+    Write-Host "La demo no se inicio: primero ejecute REINICIAR_DATOS_DEMO.cmd." -ForegroundColor Red
+    Read-Host "Presione Enter para cerrar"
+    exit 1
+}
 & $VPy manage.py migrate --noinput | Out-Null
 if ($Camara -ne "") {
     $argsCamara = @("manage.py", "configurar_camara", "--fuente", $Camara)

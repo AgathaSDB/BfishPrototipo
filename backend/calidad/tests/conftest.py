@@ -1,10 +1,11 @@
+import itertools
 import time
 import uuid
 
 import pytest
 
 from calidad import services
-from calidad.models import ConfiguracionSistema, Rol, UsuarioRoles
+from calidad.models import NombreRol, ParametroOperacion, Usuario
 
 CLAVE = "ClaveSegura#2026"
 
@@ -17,36 +18,38 @@ def _buffer_temporal(settings, tmp_path):
 
 @pytest.fixture
 def operario(db):
-    return UsuarioRoles.objects.create_user("op1", CLAVE, rol=Rol.OPERARIO)
+    return Usuario.objects.create_user("op1", CLAVE, rol=NombreRol.OPERARIO)
 
 
 @pytest.fixture
 def supervisor(db):
-    return UsuarioRoles.objects.create_user("sup1", CLAVE, rol=Rol.SUPERVISOR)
+    return Usuario.objects.create_user("sup1", CLAVE, rol=NombreRol.SUPERVISOR)
 
 
 @pytest.fixture
 def administrador(db):
-    return UsuarioRoles.objects.create_user("adm1", CLAVE, rol=Rol.ADMINISTRADOR)
+    return Usuario.objects.create_user("adm1", CLAVE, rol=NombreRol.ADMINISTRADOR)
 
 
 @pytest.fixture
-def config(db):
-    c = ConfiguracionSistema.actual()
-    c.umbral_merma = 2.0
-    c.min_filetes_merma = 20
-    c.umbral_confianza = 0.5
-    c.save()
-    return c
+def config(supervisor):
+    """Configuracion_Umbral vigente (0,5 / 2 %) y mínimo de 20 filetes para la merma."""
+    parametros = ParametroOperacion.actual()
+    parametros.min_filetes_merma = 20
+    parametros.save()
+    return services.nueva_config(supervisor, "0.5", "2.0")
 
 
 @pytest.fixture
 def turno(supervisor, config):
-    return services.abrir_turno(supervisor, "Turno A")
+    return services.abrir_turno(supervisor, "Turno A", "L20261210-A")
 
 
 @pytest.fixture
 def payload():
+    """Payload del motor de visión; cada pieza recibe un id_track distinto."""
+    tracks = itertools.count(1)
+
     def crear(resultado="Conforme", clase=None, confianza=0.93, **extra):
         datos = {
             "id_filete": str(uuid.uuid4()),
@@ -54,7 +57,7 @@ def payload():
             "resultado": resultado,
             "clase_defecto": clase,
             "confianza_yolo": confianza,
-            "track_id": 7,
+            "id_track": next(tracks),
         }
         datos.update(extra)
         return datos

@@ -44,7 +44,7 @@ def test_caida_de_bd_guarda_en_buffer_y_luego_sincroniza(turno, payload, monkeyp
         raise OperationalError("conexión rechazada")
 
     monkeypatch.setattr(services, "procesar_inferencia", bd_caida)
-    datos = payload("Defectuoso", "Espina", 0.8)
+    datos = payload("Defectuoso", "Espina o agalla", 0.8)
     r = ingesta.ingerir({**datos, "token": "tok", "tipo": "inferencia"})
     assert r == {"ok": True, "buffer": True}
     assert ingesta.pendientes_en_buffer() == 1

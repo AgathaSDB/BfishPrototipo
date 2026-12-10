@@ -26,7 +26,7 @@ from django.db import connection
 from django.utils import timezone
 
 from calidad import services
-from calidad.models import Alerta, ConfiguracionSistema, LoteTurno, Rol, TipoAlerta, UsuarioRoles
+from calidad.models import Alerta, LoteTurno, NombreRol, ParametroOperacion, Rol, TipoAlerta, Usuario
 
 
 def percentil(valores: list[float], p: float) -> float:
@@ -49,10 +49,14 @@ class Command(BaseCommand):
         salida = Path(op["salida"])
         salida.mkdir(parents=True, exist_ok=True)
         n, d, lotes = op["registros"], op["defectuosos"], op["lotes"]
-        supervisor, _ = UsuarioRoles.objects.get_or_create(
-            username="cp03_supervisor", defaults={"rol": Rol.SUPERVISOR}
+        supervisor, _ = Usuario.objects.get_or_create(
+            username="cp03_supervisor",
+            defaults={
+                "id_rol": Rol.objects.de_nombre(NombreRol.SUPERVISOR),
+                "nombre_completo": "Supervisor de prueba CP-03",
+            },
         )
-        config = ConfiguracionSistema.actual()
+        umbral_merma = float(services.config_vigente().umbral_merma_pct)
         capa = get_channel_layer()
         canal = async_to_sync(capa.new_channel)()
         async_to_sync(capa.group_add)(services.GRUPO_LINEA, canal)
@@ -86,7 +90,7 @@ class Command(BaseCommand):
         for lote in range(1, lotes + 1):
             for activo in LoteTurno.objects.activos():
                 services.cerrar_turno(activo, supervisor)
-            turno = services.abrir_turno(supervisor, "Turno A")
+            turno = services.abrir_turno(supervisor, "Turno A", f"CP03-L{lote:03d}")
             drenar()
             registro_alerta, evento_alerta, ms_lote = None, None, []
             base_ms = time.time() * 1000
@@ -98,18 +102,16 @@ class Command(BaseCommand):
                     "resultado": "Defectuoso" if defectuoso else "Conforme",
                     "clase_defecto": "Hematoma" if defectuoso else None,
                     "confianza_yolo": 0.91 if defectuoso else 0.95,
-                    "track_id": i,
+                    "id_track": i,
                 }
-                antes_alertas = Alerta.objects.filter(
-                    id_turno=turno, tipo_alerta=TipoAlerta.MERMA_CRITICA
-                ).count()
+                antes_alertas = Alerta.objects.filter(id_turno=turno, tipo_alerta=TipoAlerta.MERMA).count()
                 t0 = time.perf_counter()
                 resultado = services.procesar_inferencia(payload)
                 ms = (time.perf_counter() - t0) * 1000
                 eventos = drenar()
                 merma_ws = [e for e in eventos if e.get("evento") == "merma_critica"]
                 emitida = (
-                    Alerta.objects.filter(id_turno=turno, tipo_alerta=TipoAlerta.MERMA_CRITICA).count()
+                    Alerta.objects.filter(id_turno=turno, tipo_alerta=TipoAlerta.MERMA).count()
                     > antes_alertas
                 )
                 if emitida and registro_alerta is None:
@@ -154,8 +156,8 @@ class Command(BaseCommand):
             "registros_por_lote": n,
             "defectuosos_por_lote": d,
             "posicion_defectuosos": f"{n - d + 1} a {n}",
-            "umbral_merma_pct": config.umbral_merma,
-            "min_filetes_merma": config.min_filetes_merma,
+            "umbral_merma_pct": umbral_merma,
+            "min_filetes_merma": ParametroOperacion.actual().min_filetes_merma,
             "ms_promedio": round(statistics.mean(todos_ms), 3),
             "ms_p95": round(percentil(todos_ms, 95), 3),
             "ms_max": round(max(todos_ms), 3),
@@ -177,11 +179,12 @@ class Command(BaseCommand):
 
     def _evidencia_alerta(self, salida: Path, turno: LoteTurno, evento: dict | None) -> None:
         consulta = (
-            "SELECT id_alerta, id_turno, id_usuario, tipo_alerta, umbral_disparado, timestamp_alerta "
+            "SELECT id_alerta, id_turno, id_filete, tipo_alerta, valor_detectado, umbral_disparado, "
+            "estado, timestamp_alerta "
             "FROM alerta WHERE id_turno = %s AND tipo_alerta = %s ORDER BY id_alerta"
         )
         with connection.cursor() as cursor:
-            cursor.execute(consulta, [turno.id_turno, "Merma Critica"])
+            cursor.execute(consulta, [turno.id_turno, "Merma"])
             filas = cursor.fetchall()
         texto = [
             "Consulta SQL:",

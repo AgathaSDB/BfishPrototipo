@@ -12,7 +12,7 @@
   {% if mostrar_turno %}
   <div class="estado-turno" id="estado-turno"{% if turno %} data-inicio="{{ turno.fecha_inicio|date:'c' }}"{% endif %}>
     {% if turno %}
-      <strong>{{ turno.nombre_turno }}</strong>
+      <strong>{{ turno.nombre_turno }} · lote {{ turno.codigo_lote }}</strong>
       <span>Abierto a las {{ turno.fecha_inicio|date:"H:i" }} por {{ turno.id_usuario.username }}</span>
       <span class="estado-duracion" id="estado-duracion"></span>
     {% else %}<strong>Sin turno</strong>{% endif %}

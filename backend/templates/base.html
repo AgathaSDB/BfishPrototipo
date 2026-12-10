@@ -46,7 +46,7 @@
     </nav>
     <div class="riel-usuario">
       <div class="nombre">{{ user.username }}</div>
-      <div class="riel-rol">{{ user.get_rol_display }}</div>
+      <div class="riel-rol">{{ user.nombre_rol }}</div>
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button class="btn-texto" type="submit">Cerrar sesión</button>

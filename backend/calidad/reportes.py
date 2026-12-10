@@ -29,7 +29,7 @@ def _conteo_clase(clase: str) -> Count:
 
 def turnos_en_rango(desde: date | None, hasta: date | None) -> QuerySet:
     """Turnos del periodo con todas las métricas agregadas en una consulta."""
-    qs = LoteTurno.objects.select_related("id_usuario")
+    qs = LoteTurno.objects.select_related("id_usuario", "id_config")
     tz = timezone.get_current_timezone()
     if desde:
         qs = qs.filter(fecha_inicio__gte=timezone.make_aware(datetime.combine(desde, time.min), tz))
@@ -40,9 +40,7 @@ def turnos_en_rango(desde: date | None, hasta: date | None) -> QuerySet:
         "n_defectuosos": Count(
             "filetes", filter=Q(filetes__resultado=ResultadoFilete.DEFECTUOSO), distinct=True
         ),
-        "n_alertas_merma": Count(
-            "alertas", filter=Q(alertas__tipo_alerta=TipoAlerta.MERMA_CRITICA), distinct=True
-        ),
+        "n_alertas_merma": Count("alertas", filter=Q(alertas__tipo_alerta=TipoAlerta.MERMA), distinct=True),
         "n_retirados": Count(
             "filetes",
             filter=Q(
@@ -84,10 +82,13 @@ def _fmt(dt: datetime | None) -> str:
 
 ENCABEZADO_CSV = [
     "id_turno",
+    "codigo_lote",
     "nombre_turno",
+    "estado",
     "fecha_inicio",
     "fecha_cierre",
     "responsable",
+    "id_config",
     "total_filetes",
     "defectuosos",
     "tasa_merma_pct",
@@ -95,9 +96,14 @@ ENCABEZADO_CSV = [
     "espina",
     "anomalia_corte",
     "descoloracion",
-    "alertas_merma_critica",
+    "alertas_merma",
     "retiros_confirmados",
+    "merma_balanza_kg",
 ]
+
+
+def _kg(valor) -> str:
+    return f"{valor:.2f}".replace(".", ",") if valor is not None else ""
 
 
 def generar_csv(turnos) -> str:
@@ -108,10 +114,13 @@ def generar_csv(turnos) -> str:
         escritor.writerow(
             [
                 t.id_turno,
+                t.codigo_lote,
                 t.nombre_turno,
+                t.estado,
                 _fmt(t.fecha_inicio),
                 _fmt(t.fecha_cierre),
                 t.id_usuario.username,
+                t.id_config_id,
                 t.n_total,
                 t.n_defectuosos,
                 f"{tasa(t):.2f}".replace(".", ","),
@@ -121,6 +130,7 @@ def generar_csv(turnos) -> str:
                 t.n_descoloracion,
                 t.n_alertas_merma,
                 t.n_retirados,
+                _kg(t.merma_balanza_kg),
             ]
         )
     return salida.getvalue()
@@ -134,6 +144,7 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
         [
             "id_filete",
             "id_turno",
+            "id_track",
             "timestamp_captura",
             "resultado",
             "clase_defecto",
@@ -154,10 +165,11 @@ def generar_csv_detalle(turno: LoteTurno) -> str:
             [
                 f.id_filete,
                 turno.id_turno,
+                f.id_track,
                 timezone.localtime(f.timestamp_captura).isoformat(timespec="milliseconds"),
                 f.resultado,
                 f.clase_defecto or "",
-                f"{f.confianza_yolo:.4f}",
+                f"{f.confianza_yolo:.3f}",
                 s.evidencia.name if s and s.evidencia else "",
                 f"{s.latencia_ms:.0f}" if s and s.latencia_ms is not None else "",
                 retiro,
@@ -215,6 +227,7 @@ def generar_pdf(turnos, desde: date | None, hasta: date | None, usuario: str) ->
     filas = [
         [
             "Turno",
+            "Lote",
             "Nombre",
             "Inicio",
             "Cierre",
@@ -233,6 +246,7 @@ def generar_pdf(turnos, desde: date | None, hasta: date | None, usuario: str) ->
         filas.append(
             [
                 t.id_turno,
+                t.codigo_lote,
                 t.nombre_turno[:22],
                 _fmt(t.fecha_inicio),
                 _fmt(t.fecha_cierre),
@@ -255,11 +269,11 @@ def generar_pdf(turnos, desde: date | None, hasta: date | None, usuario: str) ->
         ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f2f5f7")]),
-        ("ALIGN", (5, 1), (-1, -1), "RIGHT"),
+        ("ALIGN", (6, 1), (-1, -1), "RIGHT"),
     ]
     for i, t in enumerate(turnos, start=1):
-        if tasa(t) > 2.0:
-            estilo.append(("TEXTCOLOR", (7, i), (7, i), colors.HexColor("#c0392b")))
+        if tasa(t) > float(t.id_config.umbral_merma_pct):
+            estilo.append(("TEXTCOLOR", (8, i), (8, i), colors.HexColor("#c0392b")))
     tabla.setStyle(TableStyle(estilo))
     elementos.append(tabla)
     elementos.append(Spacer(1, 0.4 * cm))

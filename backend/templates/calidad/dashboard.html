@@ -40,14 +40,14 @@
       <span class="camara-titulo">Cámara</span>
       <div class="segmentado">
         {% for valor, etiqueta in form_camara.fields.fuente_camara.choices %}
-        <input type="radio" class="btn-check" name="fuente_camara" id="camara-{{ valor }}" value="{{ valor }}" {% if config.fuente_camara == valor %}checked{% endif %}>
+        <input type="radio" class="btn-check" name="fuente_camara" id="camara-{{ valor }}" value="{{ valor }}" {% if parametros.fuente_camara == valor %}checked{% endif %}>
         <label for="camara-{{ valor }}">{{ etiqueta }}</label>
         {% endfor %}
       </div>
       <div class="camara-ip" id="campo-telefono">
         <label class="visually-hidden" for="id_telefono_direccion">IP del teléfono (DroidCam)</label>
         <input class="form-control" id="id_telefono_direccion" name="telefono_direccion" placeholder="IP del teléfono, p. ej. 192.168.0.10"
-               value="{{ config.telefono_direccion }}" autocomplete="off" title="Puede escribir solo la IP que muestra DroidCam; el puerto 4747 se completa solo.">
+               value="{{ parametros.telefono_direccion }}" autocomplete="off" title="Puede escribir solo la IP que muestra DroidCam; el puerto 4747 se completa solo.">
       </div>
       <button class="btn btn-primary" type="submit">Usar esta cámara</button>
     </form>
@@ -141,11 +141,18 @@
     <div class="panel-cuerpo">
       {% if turno %}
         <p class="texto-2">Cada filete inspeccionado queda asociado a este turno. Al cerrarlo se consolidan las métricas para los reportes.</p>
-        <form method="post" action="{% url 'cerrar_turno' turno.id_turno %}" class="d-flex flex-wrap gap-2"
+        <p class="small texto-3">Lote {{ turno.codigo_lote }} · umbrales de la configuración n.º {{ turno.id_config_id }}</p>
+        <form method="post" action="{% url 'cerrar_turno' turno.id_turno %}"
               onsubmit="return confirm('¿Cerrar el turno y consolidar las métricas?');">
           {% csrf_token %}
-          <button class="btn btn-peligro" type="submit">Cerrar turno</button>
-          <a class="btn btn-secundario" href="{% url 'detalle_turno' turno.id_turno %}">Ver trazabilidad del turno</a>
+          <label class="form-label" for="id_merma_balanza_kg">Merma pesada en balanza (kg, opcional)</label>
+          <input class="form-control mb-1" style="max-width: 200px" type="number" step="0.01" min="0"
+                 id="id_merma_balanza_kg" name="merma_balanza_kg" inputmode="decimal">
+          <p class="form-text mb-3">Si aún no tiene el pesaje, puede registrarlo después en la trazabilidad del turno.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-peligro" type="submit">Cerrar turno</button>
+            <a class="btn btn-secundario" href="{% url 'detalle_turno' turno.id_turno %}">Ver trazabilidad del turno</a>
+          </div>
         </form>
       {% else %}
         <form method="post" action="{% url 'abrir_turno' %}">
@@ -159,6 +166,12 @@
               {% endfor %}
             </div>
           </fieldset>
+          <div class="mb-3">
+            <label class="form-label" for="id_codigo_lote">Código del lote</label>
+            <input class="form-control" style="max-width: 220px" id="id_codigo_lote" name="codigo_lote" maxlength="20" required
+                   value="{{ form_apertura.codigo_lote.value }}" pattern="[A-Za-z0-9._\/\-]+" autocomplete="off">
+            <div class="form-text">El que asigna la planta al lote de producción (sin espacios).</div>
+          </div>
           <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="id_calibracion" name="calibracion_verificada" required>
             <label class="form-check-label" for="id_calibracion">{{ form_apertura.calibracion_verificada.label }}</label>
@@ -175,11 +188,12 @@
       {% for alerta in mermas_pendientes %}
         <form method="post" action="{% url 'registrar_medida' alerta.id_alerta %}" class="mb-3">
           {% csrf_token %}
-          <p class="mb-2">Merma de <strong>{{ alerta.umbral_disparado }} %</strong> a las {{ alerta.timestamp_alerta|date:"H:i:s" }}</p>
-          <select class="form-select mb-2" name="decision" required aria-label="Resultado de la intervención">
-            {% for valor, etiqueta in form_medida.fields.decision.choices %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+          <p class="mb-2">Merma de <strong>{{ alerta.valor_detectado }} %</strong> (umbral {{ alerta.umbral_disparado }} %) a las {{ alerta.timestamp_alerta|date:"H:i:s" }}</p>
+          <input class="form-control mb-2" name="causa" maxlength="200" required placeholder="Causa probable" aria-label="Causa probable">
+          <textarea class="form-control mb-2" name="accion_aplicada" rows="2" maxlength="250" required placeholder="Acción aplicada en la línea" aria-label="Acción aplicada"></textarea>
+          <select class="form-select mb-2" name="resultado" required aria-label="Resultado de la medida">
+            {% for valor, etiqueta in form_medida.fields.resultado.choices %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
           </select>
-          <textarea class="form-control mb-2" name="descripcion" rows="2" maxlength="1000" required placeholder="Qué se hizo en la línea" aria-label="Medida correctiva aplicada"></textarea>
           <button class="btn btn-primary btn-sm" type="submit">Registrar medida</button>
         </form>
       {% empty %}

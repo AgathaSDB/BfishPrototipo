@@ -109,7 +109,7 @@ def test_tarjeta_de_disponibilidad(pct, estado):
 
 def test_defectos_ordenados_de_mayor_a_menor():
     filas = services.defectos_por_tipo(
-        {"Hematoma": 1, "Espina": 4, "Anomalia de corte": 0, "Descoloracion": 2}
+        {"Hematoma": 1, "Espina o agalla": 4, "Anomalía de corte": 0, "Descoloración": 2}
     )
     assert [f["etiqueta"] for f in filas] == [
         "Espina o agalla",
@@ -144,7 +144,7 @@ def test_metricas_del_modelo(settings, tmp_path):
 def test_eventos_llevan_el_panel(turno, payload, monkeypatch):
     eventos = []
     monkeypatch.setattr(services, "notificar_al_confirmar", eventos.append)
-    services.procesar_inferencia(payload("Defectuoso", "Espina", 0.9))
+    services.procesar_inferencia(payload("Defectuoso", "Espina o agalla", 0.9))
     evento = next(e for e in eventos if e["evento"] == "defecto")
     assert tarjeta(evento["panel"], "merma")["valor"] == "100,0"
 

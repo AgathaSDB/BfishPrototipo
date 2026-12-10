@@ -4,7 +4,8 @@
 
   const cfg = window.BFISH;
   const $ = (id) => document.getElementById(id);
-  const NOMBRE_TIPO = { "Hematoma": "Hematoma", "Espina": "Espina o agalla", "Anomalia de corte": "Anomalía de corte", "Descoloracion": "Descoloración" };
+  // Dominio de clase_defecto (Anexo 8): el valor guardado ya es el nombre visible.
+  const NOMBRE_TIPO = { "Hematoma": "Hematoma", "Espina o agalla": "Espina o agalla", "Anomalía de corte": "Anomalía de corte", "Descoloración": "Descoloración" };
 
   let socket = null;
   let pollingTimer = null;
@@ -115,15 +116,15 @@
     ultimaAlertaId = Math.max(ultimaAlertaId, a.id_alerta);
     const lista = $("lista-alertas");
     const li = document.createElement("li");
-    const critica = a.tipo_alerta === "Merma Critica" || a.tipo_alerta === "Falla de Camara";
-    li.className = "alerta-item" + (critica ? " alerta-item--critica" : a.tipo_alerta === "Ajuste de Umbral" ? " alerta-item--auditoria" : "");
+    const critica = a.tipo_alerta === "Merma";
+    li.className = "alerta-item" + (critica ? " alerta-item--critica" : "");
     const sinAlertas = $("sin-alertas");
     if (sinAlertas) sinAlertas.remove();
     const hora = new Date(a.timestamp_alerta).toLocaleTimeString("es-CL");
-    const nombres = { "Defecto Unitario": "Defecto detectado", "Merma Critica": "Merma crítica",
-      "Ajuste de Umbral": "Umbral ajustado", "Falla de Camara": "Cámara desconectada" };
-    const valor = a.tipo_alerta === "Defecto Unitario" ? `confianza ${(a.umbral_disparado * 100).toFixed(0)} %`
-      : a.tipo_alerta === "Merma Critica" ? `${a.umbral_disparado} %` : a.tipo_alerta === "Ajuste de Umbral" ? `nuevo valor ${a.umbral_disparado}` : "";
+    const nombres = { "Defecto": "Defecto detectado", "Merma": "Merma crítica" };
+    const detectado = Number(a.valor_detectado);
+    const valor = a.tipo_alerta === "Defecto" ? `confianza ${detectado.toFixed(0)} %`
+      : a.tipo_alerta === "Merma" ? `${detectado.toLocaleString("es-CL")} %` : "";
     const texto = document.createElement("span");
     texto.textContent = valor ? `${nombres[a.tipo_alerta] || a.tipo_alerta}, ${valor}` : (nombres[a.tipo_alerta] || a.tipo_alerta);
     const cuando = document.createElement("span");
@@ -136,8 +137,8 @@
   }
 
   // ------------------------------------------------- alerta visual de retiro
-  const NOMBRE_DEFECTO = { "Hematoma": "hematoma", "Espina": "espina o agalla", "Anomalia de corte": "anomalía de corte", "Descoloracion": "descoloración" };
-  const ETIQUETA_DEFECTO = { "Hematoma": "Hematoma", "Espina": "Espina", "Anomalia de corte": "Anomalía de corte", "Descoloracion": "Descoloración" };
+  const NOMBRE_DEFECTO = { "Hematoma": "hematoma", "Espina o agalla": "espina o agalla", "Anomalía de corte": "anomalía de corte", "Descoloración": "descoloración" };
+  const ETIQUETA_DEFECTO = NOMBRE_TIPO;
   const VENTANA_ALERTA_MS = 15000;  // un defecto más antiguo ya no se anuncia como retiro pendiente
   let alertaActual = null;
   let ocultarTimer = null;
@@ -146,7 +147,7 @@
     const panel = $("panel-alerta");
     const ahora = Date.now();
     const latencia = ev.ts_captura_ms ? Math.max(0, ahora - ev.ts_captura_ms) : null;
-    const pieza = ev.track_id != null ? `Pieza #${ev.track_id}` : "Pieza";
+    const pieza = ev.id_track != null ? `Pieza #${ev.id_track}` : "Pieza";
     const confianza = `confianza ${(ev.confianza_yolo * 100).toFixed(0)} %`;
     $("alerta-detalle").textContent = `${pieza}: ${NOMBRE_DEFECTO[ev.clase_defecto] || ev.clase_defecto}, ${confianza}`;
     const foto = $("alerta-foto");
@@ -319,7 +320,7 @@
     const ts = Date.parse(f.timestamp_captura);
     if (!f.retirado && ts && Date.now() - ts < VENTANA_ALERTA_MS) {
       mostrarAlertaRetiro({ id_filete: f.id_filete, clase_defecto: f.clase_defecto, confianza_yolo: f.confianza_yolo,
-        ts_captura_ms: ts, evidencia_url: f.evidencia_url, track_id: null, medirLatencia: enVivo });
+        ts_captura_ms: ts, evidencia_url: f.evidencia_url, id_track: f.id_track, medirLatencia: enVivo });
     }
   }
 
@@ -376,7 +377,7 @@
         (ev.alertas || []).slice().reverse().forEach((a) => {
           if (a.id_alerta <= ultimaAlertaId) return;
           agregarAlerta(a);
-          if (a.tipo_alerta === "Defecto Unitario") defectoDesdeAlerta(a, ev.evento === "estado_polling");
+          if (a.tipo_alerta === "Defecto") defectoDesdeAlerta(a, ev.evento === "estado_polling");
         });
         break;
       case "filete":
@@ -388,7 +389,7 @@
         pintarPanel(ev.panel);
         agregarEvidencia(ev);
         mostrarAlertaRetiro(ev);
-        agregarAlerta({ id_alerta: ev.id_alerta, tipo_alerta: "Defecto Unitario", umbral_disparado: ev.confianza_yolo, timestamp_alerta: new Date().toISOString() });
+        agregarAlerta({ id_alerta: ev.id_alerta, tipo_alerta: "Defecto", valor_detectado: ev.confianza_yolo * 100, timestamp_alerta: new Date().toISOString() });
         break;
       case "retiro":
         marcarRetirada(ev.id_filete, ev.tiempo_reaccion_ms);
@@ -396,7 +397,7 @@
         break;
       case "merma_critica":
         agregarAlerta(ev);
-        $("merma-detalle").textContent = `la tasa del turno llegó a ${ev.umbral_disparado} % (umbral ${umbralMerma} %).`;
+        $("merma-detalle").textContent = `la tasa del turno llegó a ${Number(ev.valor_detectado).toLocaleString("es-CL")} % (umbral ${Number(ev.umbral_disparado).toLocaleString("es-CL")} %).`;
         $("panel-merma").classList.remove("d-none");
         if (cfg.esSupervisor) setTimeout(() => window.location.reload(), 4000);
         break;

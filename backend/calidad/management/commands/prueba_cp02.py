@@ -6,12 +6,10 @@ prueba, nunca la de la demo) y escribe la evidencia en --salida:
 1. Un Operario intenta modificar la sensibilidad y el umbral de descarte:
    se espera HTTP 403 y que los umbrales no cambien.
 2. Un Supervisor hace la misma modificación: se espera que se acepte, que
-   quede persistida y que quede registro con id_usuario y marca de tiempo.
-
-En el prototipo no existe la tabla Auditoria_Cambio del informe: el registro
-queda como fila de `alerta` (tipo "Ajuste de Umbral", con id_usuario y
-timestamp_alerta) y como línea AJUSTE_UMBRAL en logs/auditoria.log con los
-valores anterior y nuevo. El comando consulta ambos.
+   quede persistida como nueva Configuracion_Umbral vigente y que quede una
+   fila en Auditoria_Cambio con id_usuario, valor anterior, valor nuevo y
+   fecha_hora (CU-15, control A.8.15). El comando consulta la tabla y la
+   copia en logs/auditoria.log.
 """
 
 import json
@@ -26,14 +24,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from calidad import services
-from calidad.models import ConfiguracionSistema, LoteTurno, Rol, UsuarioRoles
+from calidad.models import NombreRol, ParametroOperacion, Rol, Usuario
 
 CLAVE = "PruebaCP02#2026"
 
 
-def usuario_prueba(username: str, rol: str) -> UsuarioRoles:
-    usuario, _ = UsuarioRoles.objects.get_or_create(username=username, defaults={"rol": rol})
-    usuario.rol = rol
+def usuario_prueba(username: str, rol: str) -> Usuario:
+    usuario, _ = Usuario.objects.get_or_create(
+        username=username,
+        defaults={"id_rol": Rol.objects.de_nombre(rol), "nombre_completo": f"Usuario de prueba {rol}"},
+    )
+    usuario.id_rol = Rol.objects.de_nombre(rol)
     usuario.activo = True
     usuario.set_password(CLAVE)
     usuario.save()
@@ -55,20 +56,20 @@ class Command(BaseCommand):
             lineas.append(texto)
             self.stdout.write(texto)
 
-        operario = usuario_prueba("cp02_operario", Rol.OPERARIO)
-        supervisor = usuario_prueba("cp02_supervisor", Rol.SUPERVISOR)
-        # Turno de prueba abierto: el registro en `alerta` necesita un turno activo.
-        turno = LoteTurno.objects.activos().first() or services.abrir_turno(supervisor, "Turno A")
+        operario = usuario_prueba("cp02_operario", NombreRol.OPERARIO)
+        supervisor = usuario_prueba("cp02_supervisor", NombreRol.SUPERVISOR)
         anotar(f"CP-02 ejecutado el {timezone.localtime():%d-%m-%Y %H:%M:%S}")
         anotar(f"Motor de base de datos: {connection.vendor} {connection.settings_dict['NAME']}")
-        anotar(f"Turno de prueba: #{turno.id_turno}")
 
-        config = ConfiguracionSistema.actual()
-        inicial = (config.umbral_confianza, config.umbral_merma, config.min_filetes_merma)
+        def vigente():
+            c = services.config_vigente()
+            return c, (float(c.umbral_confianza), float(c.umbral_merma_pct))
+
+        config, inicial = vigente()
         nuevo = {
-            "umbral_confianza": round(0.61 if inicial[0] != 0.61 else 0.62, 2),
-            "umbral_merma": 2.5 if inicial[1] != 2.5 else 2.4,
-            "min_filetes_merma": inicial[2],
+            "umbral_confianza": 0.61 if inicial[0] != 0.61 else 0.62,
+            "umbral_merma_pct": 2.5 if inicial[1] != 2.5 else 2.4,
+            "min_filetes_merma": ParametroOperacion.actual().min_filetes_merma,
         }
         anotar(f"Umbrales iniciales: confianza={inicial[0]} merma={inicial[1]} %")
         anotar(f"Modificación solicitada: {json.dumps(nuevo)}")
@@ -80,15 +81,15 @@ class Command(BaseCommand):
             cliente = Client()
             assert cliente.login(username=operario.username, password=CLAVE)
             r = cliente.post(reverse("umbrales"), nuevo)
-            config.refresh_from_db()
-            sin_cambio = (config.umbral_confianza, config.umbral_merma) == inicial[:2]
+            config_op, valores = vigente()
+            sin_cambio = valores == inicial and config_op.id_config == config.id_config
             anotar(
                 f"[Operario {operario.username}, id_usuario={operario.id_usuario}] "
                 f"POST /umbrales/ -> HTTP {r.status_code}"
             )
             anotar(
-                f"  Umbrales después del intento: confianza={config.umbral_confianza} "
-                f"merma={config.umbral_merma} %"
+                f"  Umbrales después del intento: id_config={config_op.id_config} "
+                f"confianza={valores[0]} merma={valores[1]} %"
             )
             anotar(f"  ¿Sin cambios? {'Sí' if sin_cambio else 'No'}")
             resultado["operario"] = {"http": r.status_code, "sin_cambio": sin_cambio}
@@ -98,34 +99,33 @@ class Command(BaseCommand):
             assert cliente.login(username=supervisor.username, password=CLAVE)
             antes = timezone.now()
             r = cliente.post(reverse("umbrales"), nuevo)
-            config.refresh_from_db()
-            aplicado = (config.umbral_confianza, config.umbral_merma) == (
-                nuevo["umbral_confianza"],
-                nuevo["umbral_merma"],
-            )
+            config_sup, valores = vigente()
+            aplicado = valores == (nuevo["umbral_confianza"], nuevo["umbral_merma_pct"])
             anotar()
             anotar(
                 f"[Supervisor {supervisor.username}, id_usuario={supervisor.id_usuario}] POST /umbrales/ -> "
                 f"HTTP {r.status_code} (redirección a {r.get('Location', '-')})"
             )
-            anotar(f"  Umbrales después: confianza={config.umbral_confianza} merma={config.umbral_merma} %")
             anotar(
-                f"  ¿Persistido? {'Sí' if aplicado else 'No'}; actualizado_por={config.actualizado_por_id}"
+                f"  Umbrales después: id_config={config_sup.id_config} confianza={valores[0]} "
+                f"merma={valores[1]} %"
             )
+            anotar(f"  ¿Persistido? {'Sí' if aplicado else 'No'}; id_usuario={config_sup.id_usuario_id}")
             resultado["supervisor"] = {"http": r.status_code, "persistido": aplicado}
 
-        # 3) Registro de auditoría en la base de datos (consulta SQL)
+        # 3) Registro en Auditoria_Cambio (consulta SQL)
         consulta = (
-            "SELECT a.id_alerta, a.tipo_alerta, a.id_usuario, u.username, a.umbral_disparado, "
-            "a.timestamp_alerta "
-            "FROM alerta a JOIN usuario_roles u ON u.id_usuario = a.id_usuario "
-            "WHERE a.tipo_alerta = %s AND a.timestamp_alerta >= %s ORDER BY a.id_alerta"
+            "SELECT a.id_auditoria, a.fecha_hora, a.id_usuario, u.username, r.nombre_rol, "
+            "a.entidad_afectada, a.id_registro, a.accion, a.valor_anterior, a.valor_nuevo "
+            "FROM auditoria_cambio a JOIN usuario u ON u.id_usuario = a.id_usuario "
+            "JOIN rol r ON r.id_rol = u.id_rol "
+            "WHERE a.entidad_afectada = %s AND a.fecha_hora >= %s ORDER BY a.id_auditoria"
         )
         with connection.cursor() as cursor:
-            cursor.execute(consulta, ["Ajuste de Umbral", antes])
+            cursor.execute(consulta, ["Configuracion_Umbral", antes])
             filas = cursor.fetchall()
         anotar()
-        anotar("Consulta SQL de auditoría (en el prototipo, tabla alerta):")
+        anotar("Consulta SQL sobre auditoria_cambio:")
         anotar(consulta.replace("%s", "?"))
         for fila in filas:
             anotar("  " + " | ".join(str(v) for v in fila))
@@ -136,17 +136,17 @@ class Command(BaseCommand):
             "filas_operario": len(por_operario),
         }
 
-        # 4) Bitácora con valor anterior y nuevo
+        # 4) Copia en la bitácora de archivo
         bitacora = settings.BFISH["LOG_DIR"] / "auditoria.log"
         lineas_log = []
         if bitacora.exists():
             lineas_log = [
                 linea
                 for linea in bitacora.read_text(encoding="utf-8", errors="replace").splitlines()
-                if "AJUSTE_UMBRAL" in linea and f"usuario={supervisor.id_usuario}" in linea
-            ][-4:]
+                if "entidad=Configuracion_Umbral" in linea and f"usuario={supervisor.id_usuario}" in linea
+            ][-2:]
         anotar()
-        anotar(f"Bitácora {bitacora} (AJUSTE_UMBRAL del supervisor de prueba):")
+        anotar(f"Bitácora {bitacora} (cambios de umbral del supervisor de prueba):")
         for linea in lineas_log:
             anotar("  " + linea)
         resultado["auditoria_log"] = len(lineas_log)

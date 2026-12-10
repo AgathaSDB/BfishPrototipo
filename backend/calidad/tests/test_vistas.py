@@ -7,7 +7,16 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from calidad import services
-from calidad.models import Alerta, TipoAlerta, UsuarioRoles
+from calidad.models import (
+    AccionAuditoria,
+    Alerta,
+    AuditoriaCambio,
+    EntidadAuditada,
+    NombreRol,
+    Rol,
+    TipoAlerta,
+    Usuario,
+)
 
 pytestmark = pytest.mark.django_db
 CLAVE = "ClaveSegura#2026"
@@ -56,23 +65,46 @@ def test_administrador_gestiona_usuarios(client, administrador, config):
     r = client.post(
         reverse("usuario_nuevo"),
         {
-            "username": "nuevo",
-            "rol": "OPERARIO",
+            "username": "Nuevo",
+            "nombre_completo": "Juana Pérez",
+            "id_rol": operario_rol().id_rol,
             "activo": "on",
             "password1": "OtraClave#2026",
             "password2": "OtraClave#2026",
         },
     )
     assert r.status_code == 302
-    nuevo = UsuarioRoles.objects.get(username="nuevo")
-    assert nuevo.check_password("OtraClave#2026") and nuevo.rol == "OPERARIO"
+    nuevo = Usuario.objects.get(username="nuevo")
+    assert nuevo.check_password("OtraClave#2026") and nuevo.nombre_rol == NombreRol.OPERARIO
+    alta = AuditoriaCambio.objects.get(entidad_afectada=EntidadAuditada.USUARIO)
+    assert alta.accion == AccionAuditoria.CREAR and alta.id_registro == str(nuevo.id_usuario)
+    assert "password_hash" not in alta.valor_nuevo and alta.valor_nuevo["contrasena"] == "cambiada"
+
+    # Desactivar (nunca eliminar) queda como acción Desactivar.
+    client.post(
+        reverse("usuario_editar", args=[nuevo.id_usuario]),
+        {"username": "nuevo", "nombre_completo": "Juana Pérez", "id_rol": operario_rol().id_rol},
+    )
+    nuevo.refresh_from_db()
+    assert not nuevo.activo
+    baja = AuditoriaCambio.objects.filter(entidad_afectada=EntidadAuditada.USUARIO).latest("id_auditoria")
+    assert baja.accion == AccionAuditoria.DESACTIVAR
+    assert baja.valor_anterior["activo"] is True and baja.valor_nuevo["activo"] is False
+
+
+def operario_rol():
+    return Rol.objects.de_nombre(NombreRol.OPERARIO)
 
 
 def test_administrador_no_puede_desactivarse_a_si_mismo(client, administrador, config):
     ingresar(client, administrador)
     r = client.post(
         reverse("usuario_editar", args=[administrador.id_usuario]),
-        {"username": "adm1", "rol": "ADMINISTRADOR"},
+        {
+            "username": "adm1",
+            "nombre_completo": "adm1",
+            "id_rol": Rol.objects.de_nombre(NombreRol.ADMINISTRADOR).id_rol,
+        },
     )
     assert r.status_code == 403
     administrador.refresh_from_db()
@@ -85,27 +117,43 @@ def test_contrasenas_distintas_son_rechazadas(client, administrador, config):
         reverse("usuario_nuevo"),
         {
             "username": "x",
-            "rol": "OPERARIO",
+            "nombre_completo": "X",
+            "id_rol": operario_rol().id_rol,
             "activo": "on",
             "password1": "OtraClave#2026",
             "password2": "Distinta#2026",
         },
     )
-    assert r.status_code == 200 and not UsuarioRoles.objects.filter(username="x").exists()
+    assert r.status_code == 200 and not Usuario.objects.filter(username="x").exists()
 
 
 # ----------------------------------------------------------- flujos del supervisor
 def test_abrir_turno_exige_verificacion_optica(client, supervisor, config):
     ingresar(client, supervisor)
-    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno A"})
+    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno A", "codigo_lote": "L1"})
     assert services.obtener_turno_activo() is None
-    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno A", "calibracion_verificada": "on"})
-    assert services.obtener_turno_activo().nombre_turno == "Turno A"
+    client.post(
+        reverse("abrir_turno"),
+        {"nombre_turno": "Turno A", "codigo_lote": "L1", "calibracion_verificada": "on"},
+    )
+    turno = services.obtener_turno_activo()
+    assert turno.nombre_turno == "Turno A" and turno.codigo_lote == "L1"
+
+
+def test_abrir_turno_exige_codigo_de_lote(client, supervisor, config):
+    ingresar(client, supervisor)
+    datos = {"nombre_turno": "Turno A", "calibracion_verificada": "on"}
+    client.post(reverse("abrir_turno"), datos)
+    client.post(reverse("abrir_turno"), {**datos, "codigo_lote": "lote con espacios"})
+    assert services.obtener_turno_activo() is None
 
 
 def test_no_se_puede_escribir_otro_nombre_de_turno(client, supervisor, config):
     ingresar(client, supervisor)
-    client.post(reverse("abrir_turno"), {"nombre_turno": "Turno inventado", "calibracion_verificada": "on"})
+    client.post(
+        reverse("abrir_turno"),
+        {"nombre_turno": "Turno inventado", "codigo_lote": "L1", "calibracion_verificada": "on"},
+    )
     assert services.obtener_turno_activo() is None
 
 
@@ -113,19 +161,38 @@ def test_dashboard_ofrece_solo_turno_a_y_b(client, supervisor, config):
     html = ingresar(client, supervisor).get(reverse("dashboard")).content.decode()
     assert 'value="Turno A"' in html and 'value="Turno B"' in html
     assert 'name="nombre_turno" maxlength' not in html
+    assert 'name="codigo_lote"' in html
 
 
 def test_operario_no_puede_abrir_turno_por_post(client, operario, config):
     r = ingresar(client, operario).post(
-        reverse("abrir_turno"), {"nombre_turno": "Turno A", "calibracion_verificada": "on"}
+        reverse("abrir_turno"),
+        {"nombre_turno": "Turno A", "codigo_lote": "L1", "calibracion_verificada": "on"},
     )
     assert r.status_code == 403
 
 
 def test_cerrar_turno_desde_la_web(client, supervisor, turno):
-    ingresar(client, supervisor).post(reverse("cerrar_turno", args=[turno.id_turno]))
+    ingresar(client, supervisor).post(
+        reverse("cerrar_turno", args=[turno.id_turno]), {"merma_balanza_kg": "4.5"}
+    )
     turno.refresh_from_db()
-    assert turno.fecha_cierre is not None
+    assert turno.fecha_cierre is not None and turno.estado == "Cerrado"
+    assert str(turno.merma_balanza_kg) == "4.50"
+
+
+def test_pesaje_de_merma_desde_la_trazabilidad(client, supervisor, turno):
+    services.cerrar_turno(turno, supervisor)
+    ingresar(client, supervisor)
+    url = reverse("registrar_merma_balanza", args=[turno.id_turno])
+    assert client.post(url, {"merma_balanza_kg": ""}).status_code == 302
+    turno.refresh_from_db()
+    assert turno.merma_balanza_kg is None
+    client.post(url, {"merma_balanza_kg": "7.25"})
+    turno.refresh_from_db()
+    assert str(turno.merma_balanza_kg) == "7.25"
+    html = client.get(reverse("detalle_turno", args=[turno.id_turno])).content.decode()
+    assert "Cambios auditados" in html and "merma_balanza_kg" in html
 
 
 def test_ajuste_de_umbrales_desde_la_web(client, supervisor, turno):
@@ -133,7 +200,7 @@ def test_ajuste_de_umbrales_desde_la_web(client, supervisor, turno):
         reverse("umbrales"),
         {
             "umbral_confianza": "0.7",
-            "umbral_merma": "2.5",
+            "umbral_merma_pct": "2.5",
             "min_filetes_merma": "30",
         },
     )
@@ -143,21 +210,25 @@ def test_ajuste_de_umbrales_desde_la_web(client, supervisor, turno):
         "umbral_merma": 2.5,
         "min_filetes_merma": 30,
     }
-    assert Alerta.objects.filter(tipo_alerta=TipoAlerta.AJUSTE_UMBRAL).count() == 2
+    assert AuditoriaCambio.objects.filter(
+        entidad_afectada=EntidadAuditada.CONFIGURACION_UMBRAL, accion=AccionAuditoria.MODIFICAR
+    ).exists()
 
 
 def test_registrar_medida_desde_la_web(client, supervisor, turno, cargar_filetes):
     cargar_filetes(30, 5)
-    alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.MERMA_CRITICA)
+    alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.MERMA)
     ingresar(client, supervisor).post(
         reverse("registrar_medida", args=[alerta.id_alerta]),
         {
-            "decision": "NORMALIZADA",
-            "descripcion": "Se ajustó la fileteadora",
+            "causa": "Cuchilla desafilada",
+            "accion_aplicada": "Se ajustó la fileteadora",
+            "resultado": "Normalizada",
         },
     )
     alerta.refresh_from_db()
-    assert alerta.medida_correctiva.descripcion == "Se ajustó la fileteadora"
+    assert alerta.medida_correctiva.accion_aplicada == "Se ajustó la fileteadora"
+    assert alerta.estado == "Atendida"
 
 
 # ----------------------------------------------------------- reportes (< 3 s)

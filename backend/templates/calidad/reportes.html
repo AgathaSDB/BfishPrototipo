@@ -66,25 +66,25 @@
   <div class="table-responsive">
     <table class="tabla">
       <thead>
-        <tr><th>Turno</th><th>Nombre</th><th>Inicio</th><th>Cierre</th><th>Responsable</th>
+        <tr><th>Turno</th><th>Lote</th><th>Nombre</th><th>Inicio</th><th>Cierre</th><th>Responsable</th>
           <th class="num">Total</th><th class="num">Defectuosos</th><th>Merma</th>
           <th class="num">Hematoma</th><th class="num">Espina</th><th class="num">Corte</th><th class="num">Descoloración</th>
-          <th class="num">Alertas</th><th></th></tr>
+          <th class="num">Alertas</th><th class="num">Balanza (kg)</th><th></th></tr>
       </thead>
       <tbody>
         {% for t in turnos %}
         <tr>
-          <td><a href="{% url 'detalle_turno' t.id_turno %}">#{{ t.id_turno }}</a></td><td>{{ t.nombre_turno }}</td>
+          <td><a href="{% url 'detalle_turno' t.id_turno %}">#{{ t.id_turno }}</a></td><td>{{ t.codigo_lote }}</td><td>{{ t.nombre_turno }}</td>
           <td>{{ t.fecha_inicio|date:"d-m-Y H:i" }}</td><td>{{ t.fecha_cierre|date:"d-m-Y H:i"|default:"En curso" }}</td>
           <td>{{ t.id_usuario.username }}</td><td class="num">{{ t.n_total }}</td><td class="num">{{ t.n_defectuosos }}</td>
           <td><span class="pill {% if t.fuera %}pill--alerta{% else %}pill--ok{% endif %}">{{ t.tasa }} %</span></td>
           <td class="num">{{ t.n_hematoma }}</td><td class="num">{{ t.n_espina }}</td>
-          <td class="num">{{ t.n_corte }}</td><td class="num">{{ t.n_descoloracion }}</td><td class="num">{{ t.n_alertas_merma }}</td>
+          <td class="num">{{ t.n_corte }}</td><td class="num">{{ t.n_descoloracion }}</td><td class="num">{{ t.n_alertas_merma }}</td><td class="num">{{ t.merma_balanza_kg|default_if_none:"—" }}</td>
           <td class="text-nowrap"><a href="{% url 'detalle_turno' t.id_turno %}" title="Indicadores, evidencias y bitácora del turno">Ver</a> ·
             <a href="{% url 'detalle_turno_csv' t.id_turno %}" title="Descargar la trazabilidad filete a filete">CSV</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="14" class="texto-3">No hay turnos en este periodo. Cambie las fechas del filtro.</td></tr>
+        <tr><td colspan="16" class="texto-3">No hay turnos en este periodo. Cambie las fechas del filtro.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -13,11 +13,11 @@
           <input class="form-check-input" type="checkbox" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" {% if campo.value %}checked{% endif %}>
           <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
         </div>
-      {% elif campo.name == "rol" %}
+      {% elif campo.name == "id_rol" %}
         <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
         <select class="form-select" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}">
           {% for valor, etiqueta in campo.field.choices %}
-          <option value="{{ valor }}" {% if campo.value == valor %}selected{% endif %}>{{ etiqueta }}</option>
+          <option value="{{ valor }}" {% if campo.value|stringformat:"s" == valor|stringformat:"s" %}selected{% endif %}>{{ etiqueta }}</option>
           {% endfor %}
         </select>
       {% else %}

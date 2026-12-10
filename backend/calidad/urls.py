@@ -17,6 +17,7 @@ urlpatterns = [
     path("camara/", views.cambiar_camara, name="cambiar_camara"),
     path("turnos/<int:id_turno>/cerrar/", views.cerrar_turno, name="cerrar_turno"),
     path("turnos/<int:id_turno>/", views.detalle_turno, name="detalle_turno"),
+    path("turnos/<int:id_turno>/balanza/", views.registrar_merma_balanza, name="registrar_merma_balanza"),
     path("turnos/<int:id_turno>/filetes.csv", views.detalle_turno_csv, name="detalle_turno_csv"),
     path("evidencias/<uuid:id_filete>.jpg", views.evidencia, name="evidencia"),
     path("alertas/<int:id_alerta>/medida/", views.registrar_medida, name="registrar_medida"),

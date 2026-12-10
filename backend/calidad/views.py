@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -16,12 +17,23 @@ from . import reportes, services
 from .forms import (
     AperturaTurnoForm,
     CamaraForm,
+    CierreTurnoForm,
     FiltroReporteForm,
     MedidaCorrectivaForm,
     UmbralesForm,
     UsuarioForm,
 )
-from .models import Alerta, ConfiguracionSistema, LoteTurno, SeguimientoDefecto, TipoAlerta, UsuarioRoles
+from .models import (
+    AccionAuditoria,
+    Alerta,
+    AuditoriaCambio,
+    EntidadAuditada,
+    LoteTurno,
+    ParametroOperacion,
+    SeguimientoDefecto,
+    TipoAlerta,
+    Usuario,
+)
 from .permisos import administrador_requerido, supervisor_requerido
 
 auditoria = logging.getLogger("bfish.auditoria")
@@ -33,7 +45,7 @@ def dashboard(request):
     pendientes = []
     if turno and request.user.es_supervisor:
         pendientes = turno.alertas.filter(
-            tipo_alerta=TipoAlerta.MERMA_CRITICA, medida_correctiva__isnull=True
+            tipo_alerta=TipoAlerta.MERMA, medida_correctiva__isnull=True
         ).order_by("-timestamp_alerta")
     stats = services.estadisticas_turno(turno) if turno else None
     return render(
@@ -45,8 +57,10 @@ def dashboard(request):
             "panel": services.panel_turno(turno, stats),
             "defectos": services.defectos_por_tipo(stats["por_clase"]) if stats else [],
             "plantilla_tarjeta": [services.tarjeta_plantilla()],
-            "config": ConfiguracionSistema.actual(),
+            "config": services.config_vigente(),
+            "parametros": ParametroOperacion.actual(),
             "form_apertura": AperturaTurnoForm(),
+            "form_cierre": CierreTurnoForm(),
             "form_medida": MedidaCorrectivaForm(),
             "form_camara": CamaraForm(),
             "mermas_pendientes": pendientes,
@@ -64,14 +78,21 @@ def dashboard(request):
 def abrir_turno(request):
     form = AperturaTurnoForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Seleccione el turno (A o B) y confirme la verificación óptica.")
+        messages.error(
+            request,
+            "Seleccione el turno (A o B), escriba el código del lote y confirme la verificación óptica.",
+        )
         return redirect("dashboard")
     try:
-        turno = services.abrir_turno(request.user, form.cleaned_data["nombre_turno"])
+        turno = services.abrir_turno(
+            request.user, form.cleaned_data["nombre_turno"], form.cleaned_data["codigo_lote"]
+        )
     except services.ErrorNegocio as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, f"Turno «{turno.nombre_turno}» abierto. Línea habilitada.")
+        messages.success(
+            request, f"{turno.nombre_turno} abierto con el lote {turno.codigo_lote}. Línea habilitada."
+        )
     return redirect("dashboard")
 
 
@@ -101,8 +122,12 @@ def cambiar_camara(request):
 @require_POST
 def cerrar_turno(request, id_turno):
     turno = get_object_or_404(LoteTurno, pk=id_turno)
+    form = CierreTurnoForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "La merma de balanza debe ser un número de kilogramos mayor o igual a 0.")
+        return redirect("dashboard")
     try:
-        services.cerrar_turno(turno, request.user)
+        services.cerrar_turno(turno, request.user, form.cleaned_data.get("merma_balanza_kg"))
     except services.ErrorNegocio as exc:
         messages.error(request, str(exc))
     else:
@@ -112,15 +137,32 @@ def cerrar_turno(request, id_turno):
 
 @supervisor_requerido
 @require_POST
+def registrar_merma_balanza(request, id_turno):
+    turno = get_object_or_404(LoteTurno, pk=id_turno)
+    form = CierreTurnoForm(request.POST)
+    if not form.is_valid() or form.cleaned_data.get("merma_balanza_kg") is None:
+        messages.error(request, "Escriba la merma pesada en kilogramos (número mayor o igual a 0).")
+    else:
+        services.registrar_merma_balanza(turno, request.user, form.cleaned_data["merma_balanza_kg"])
+        messages.success(request, "Merma de balanza registrada en la bitácora de auditoría.")
+    return redirect("detalle_turno", id_turno=turno.id_turno)
+
+
+@supervisor_requerido
+@require_POST
 def registrar_medida(request, id_alerta):
     alerta = get_object_or_404(Alerta, pk=id_alerta)
     form = MedidaCorrectivaForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Complete la decisión y la descripción de la medida.")
+        messages.error(request, "Complete la causa, la acción aplicada y el resultado de la medida.")
         return redirect("dashboard")
     try:
         services.registrar_medida_correctiva(
-            request.user, alerta, form.cleaned_data["decision"], form.cleaned_data["descripcion"]
+            request.user,
+            alerta,
+            form.cleaned_data["causa"],
+            form.cleaned_data["accion_aplicada"],
+            form.cleaned_data["resultado"],
         )
     except services.ErrorNegocio as exc:
         messages.error(request, str(exc))
@@ -131,23 +173,33 @@ def registrar_medida(request, id_alerta):
 
 @supervisor_requerido
 def umbrales(request):
-    config = ConfiguracionSistema.actual()
-    form = UmbralesForm(request.POST or None, instance=ConfiguracionSistema.actual())
+    config = services.config_vigente()
+    parametros = ParametroOperacion.actual()
+    inicial = {
+        "umbral_confianza": config.umbral_confianza,
+        "umbral_merma_pct": config.umbral_merma_pct,
+        "min_filetes_merma": parametros.min_filetes_merma,
+    }
+    form = UmbralesForm(request.POST or None, initial=inicial)
     if request.method == "POST" and form.is_valid():
         services.ajustar_umbrales(
             request.user,
             form.cleaned_data["umbral_confianza"],
-            form.cleaned_data["umbral_merma"],
+            form.cleaned_data["umbral_merma_pct"],
             form.cleaned_data["min_filetes_merma"],
         )
         messages.success(request, "Umbrales actualizados. El motor de visión los aplicará de inmediato.")
         return redirect("umbrales")
     historial = (
-        Alerta.objects.filter(tipo_alerta=TipoAlerta.AJUSTE_UMBRAL)
+        AuditoriaCambio.objects.filter(entidad_afectada=EntidadAuditada.CONFIGURACION_UMBRAL)
         .select_related("id_usuario")
-        .order_by("-timestamp_alerta")[:20]
+        .order_by("-fecha_hora", "-id_auditoria")[:20]
     )
-    return render(request, "calidad/umbrales.html", {"form": form, "config": config, "historial": historial})
+    return render(
+        request,
+        "calidad/umbrales.html",
+        {"form": form, "config": config, "parametros": parametros, "historial": historial},
+    )
 
 
 @supervisor_requerido
@@ -169,10 +221,10 @@ def reportes_view(request):
         respuesta = HttpResponse(pdf, content_type="application/pdf")
         respuesta["Content-Disposition"] = f'attachment; filename="bfish_reporte_{sello}.pdf"'
     else:
-        config = ConfiguracionSistema.actual()
+        umbral = float(services.config_vigente().umbral_merma_pct)
         for t in turnos:
             t.tasa = reportes.tasa(t)
-            t.fuera = t.tasa > config.umbral_merma
+            t.fuera = t.tasa > umbral
         respuesta = render(
             request,
             "calidad/reportes.html",
@@ -181,7 +233,7 @@ def reportes_view(request):
                 "turnos": turnos,
                 "resumen": reportes.resumen_periodo(turnos),
                 "query": request.GET.urlencode(),
-                "umbral_merma": config.umbral_merma,
+                "umbral_merma": umbral,
                 "modelo": services.metricas_modelo(),
                 "datos_turnos": [
                     {
@@ -220,16 +272,27 @@ def evidencia(request, id_filete):
 @supervisor_requerido
 def detalle_turno(request, id_turno):
     """Trazabilidad de un turno: indicadores, evidencias de defectos y bitácora."""
-    turno = get_object_or_404(LoteTurno.objects.select_related("id_usuario"), pk=id_turno)
+    turno = get_object_or_404(LoteTurno.objects.select_related("id_usuario", "id_config"), pk=id_turno)
     defectuosos = (
         turno.filetes.filter(resultado="Defectuoso")
         .select_related("seguimiento", "seguimiento__retirado_por")
         .order_by("-timestamp_captura")[:300]
     )
     bitacora = (
-        turno.alertas.exclude(tipo_alerta=TipoAlerta.DEFECTO_UNITARIO)
-        .select_related("id_usuario", "medida_correctiva", "medida_correctiva__usuario")
+        turno.alertas.filter(tipo_alerta=TipoAlerta.MERMA)
+        .select_related("medida_correctiva", "medida_correctiva__id_usuario")
         .order_by("-timestamp_alerta")
+    )
+    # Cambios auditados durante el turno y los que afectan al propio turno.
+    fin = turno.fecha_cierre or timezone.now()
+    cambios = (
+        AuditoriaCambio.objects.filter(
+            Q(fecha_hora__gte=turno.fecha_inicio, fecha_hora__lte=fin)
+            & ~Q(entidad_afectada=EntidadAuditada.LOTE_TURNO)
+            | Q(entidad_afectada=EntidadAuditada.LOTE_TURNO, id_registro=str(turno.id_turno))
+        )
+        .select_related("id_usuario")
+        .order_by("fecha_hora", "id_auditoria")
     )
     stats = services.estadisticas_turno(turno)
     return render(
@@ -243,6 +306,8 @@ def detalle_turno(request, id_turno):
             "serie": services.serie_merma(turno),
             "defectuosos": defectuosos,
             "bitacora": bitacora,
+            "cambios": cambios,
+            "form_balanza": CierreTurnoForm(initial={"merma_balanza_kg": turno.merma_balanza_kg}),
         },
     )
 
@@ -257,30 +322,45 @@ def detalle_turno_csv(request, id_turno):
 
 @administrador_requerido
 def usuarios(request):
-    return render(request, "calidad/usuarios.html", {"usuarios": UsuarioRoles.objects.all()})
+    return render(request, "calidad/usuarios.html", {"usuarios": Usuario.objects.all()})
+
+
+def _valores_usuario(usuario: Usuario) -> dict:
+    return {
+        "username": usuario.username,
+        "nombre_completo": usuario.nombre_completo,
+        "id_rol": usuario.id_rol_id,
+        "nombre_rol": usuario.id_rol.nombre_rol,
+        "activo": usuario.activo,
+    }
 
 
 @administrador_requerido
 def usuario_form(request, id_usuario=None):
-    instancia = get_object_or_404(UsuarioRoles, pk=id_usuario) if id_usuario else None
+    instancia = get_object_or_404(Usuario, pk=id_usuario) if id_usuario else None
+    anterior = _valores_usuario(instancia) if instancia else None
     form = UsuarioForm(request.POST or None, instance=instancia)
     if request.method == "POST" and form.is_valid():
         if (
             instancia
             and instancia.pk == request.user.pk
-            and (not form.cleaned_data["activo"] or form.cleaned_data["rol"] != request.user.rol)
+            and (not form.cleaned_data["activo"] or form.cleaned_data["id_rol"] != request.user.id_rol)
         ):
             raise PermissionDenied("No puede desactivar ni degradar su propia cuenta.")
         usuario = form.save()
-        accion = "EDICION_USUARIO" if instancia else "ALTA_USUARIO"
-        auditoria.info(
-            "%s objetivo=%s rol=%s activo=%s por=%s",
-            accion,
-            usuario.id_usuario,
-            usuario.rol,
-            usuario.activo,
-            request.user.id_usuario,
-        )
+        if anterior is None:
+            accion = AccionAuditoria.CREAR
+        elif anterior["activo"] and not usuario.activo:
+            accion = AccionAuditoria.DESACTIVAR
+        else:
+            accion = AccionAuditoria.MODIFICAR
+        nuevo = _valores_usuario(usuario)
+        if form.cleaned_data.get("password1"):
+            nuevo["contrasena"] = "cambiada"  # nunca se guarda el valor ni el hash
+        if nuevo != anterior:
+            services.registrar_auditoria(
+                request.user, EntidadAuditada.USUARIO, usuario.id_usuario, accion, nuevo, anterior
+            )
         messages.success(request, f"Usuario «{usuario.username}» guardado.")
         return redirect("usuarios")
     return render(request, "calidad/usuario_form.html", {"form": form, "instancia": instancia})

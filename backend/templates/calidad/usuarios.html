@@ -7,12 +7,13 @@
 {% block contenido %}
 <section class="panel">
   <table class="tabla">
-    <thead><tr><th>Usuario</th><th>Perfil</th><th>Fecha de alta</th><th>Estado</th><th></th></tr></thead>
+    <thead><tr><th>Usuario</th><th>Nombre</th><th>Perfil</th><th>Fecha de alta</th><th>Estado</th><th></th></tr></thead>
     <tbody>
       {% for u in usuarios %}
       <tr>
         <td>{{ u.username }}</td>
-        <td><span class="rol rol--{{ u.rol }}">{{ u.get_rol_display }}</span></td>
+        <td>{{ u.nombre_completo }}</td>
+        <td><span class="rol rol--{{ u.rol_css }}">{{ u.nombre_rol }}</span></td>
         <td>{{ u.fecha_creacion|date:"d-m-Y" }}</td>
         <td>{% if u.activo %}<span class="chip chip--ok">Habilitada</span>{% else %}<span class="chip">Deshabilitada</span>{% endif %}</td>
         <td class="num"><a href="{% url 'usuario_editar' u.id_usuario %}">Editar</a></td>

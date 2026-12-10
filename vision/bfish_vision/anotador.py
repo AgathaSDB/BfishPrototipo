@@ -110,7 +110,7 @@ def generar_evidencia(
     fecha = datetime.fromtimestamp(resultado.timestamp_captura_ms / 1000).strftime("%d-%m-%Y %H:%M:%S")
     encabezado = (
         f"Bfish | {resultado.clase_defecto} {resultado.confianza_yolo * 100:.0f}% | "
-        f"pieza #{resultado.track_id} | {fecha}"
+        f"pieza #{resultado.id_track or resultado.track_id} | {fecha}"
     )
     cv2.putText(imagen, encabezado, (10, 23), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
     ok, jpg = cv2.imencode(".jpg", imagen, [cv2.IMWRITE_JPEG_QUALITY, calidad])

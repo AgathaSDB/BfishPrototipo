@@ -17,7 +17,10 @@ conteo < 1 %). Hay dos modos de decisión:
 
 from __future__ import annotations
 
+import logging
+import os
 import uuid
+from pathlib import Path
 
 from .modelos import (
     CLASE_FILETE,
@@ -26,6 +29,49 @@ from .modelos import (
     EstadoTrack,
     FileteInspeccionado,
 )
+
+logger = logging.getLogger(__name__)
+
+ID_TRACK_MAXIMO = 2_147_483_647  # INTEGER de PostgreSQL
+
+
+class NumeradorTracks:
+    """Asigna el id_track de cada pieza decidida: 1, 2, 3, ...
+
+    ByteTrack numera sus tracks desde 1 en cada arranque del motor o cambio de
+    cámara. Para que el id_track sea único dentro del turno (UNIQUE id_turno,
+    id_track del Anexo 8), cada pieza emitida recibe el siguiente número de
+    un contador que se guarda en disco y sobrevive a los reinicios.
+    """
+
+    def __init__(self, ruta: str | Path | None = None) -> None:
+        self.ruta = Path(ruta) if ruta else None
+        self.ultimo = self._leer()
+
+    def _leer(self) -> int:
+        if self.ruta is None or not self.ruta.exists():
+            return 0
+        try:
+            return int(self.ruta.read_text(encoding="utf-8").strip() or 0)
+        except (OSError, ValueError):
+            logger.warning("No se pudo leer %s; el id_track parte de 0", self.ruta)
+            return 0
+
+    def _guardar(self) -> None:
+        if self.ruta is None:
+            return
+        try:
+            self.ruta.parent.mkdir(parents=True, exist_ok=True)
+            temporal = self.ruta.with_suffix(".tmp")
+            temporal.write_text(str(self.ultimo), encoding="utf-8")
+            os.replace(temporal, self.ruta)
+        except OSError:
+            logger.exception("No se pudo guardar el último id_track en %s", self.ruta)
+
+    def siguiente(self) -> int:
+        self.ultimo = self.ultimo + 1 if self.ultimo < ID_TRACK_MAXIMO else 1
+        self._guardar()
+        return self.ultimo
 
 
 class AgregadorFiletes:
@@ -43,6 +89,7 @@ class AgregadorFiletes:
         frames_confirmacion_defecto: int = 3,
         frames_minimos_permanencia: int = 8,
         confianza_minima_filete: float = 0.75,
+        numerador: NumeradorTracks | None = None,
     ) -> None:
         """
         :param posicion_linea: fracción del ancho donde se toma la decisión.
@@ -61,6 +108,8 @@ class AgregadorFiletes:
             para contar un filete que sale de la imagen (descarta destellos).
         :param confianza_minima_filete: modo permanencia, confianza media
             mínima de la clase filete para contarlo (descarta objetos ajenos).
+        :param numerador: contador de id_track compartido entre agregadores
+            (persistente en disco en el motor; en memoria si no se indica).
         """
         if modo not in ("linea", "permanencia"):
             raise ValueError(f"Modo de decisión desconocido: {modo}")
@@ -78,6 +127,7 @@ class AgregadorFiletes:
         self.confianza_minima_filete = confianza_minima_filete
         self.tracks: dict[int, EstadoTrack] = {}
         self.emitidos = 0
+        self.numerador = numerador or NumeradorTracks()
 
     @property
     def linea_x(self) -> float:
@@ -118,10 +168,12 @@ class AgregadorFiletes:
     def _resultado(self, estado: EstadoTrack, ts_ms: float, bbox) -> FileteInspeccionado:
         estado.emitido = True
         self.emitidos += 1
+        id_track = self.numerador.siguiente()
         if self._defecto_confirmado(estado):
             return FileteInspeccionado(
                 id_filete=str(uuid.uuid4()),
                 track_id=estado.track_id,
+                id_track=id_track,
                 timestamp_captura_ms=ts_ms,
                 resultado="Defectuoso",
                 clase_defecto=MAPA_DEFECTOS[estado.mejor_defecto],
@@ -131,6 +183,7 @@ class AgregadorFiletes:
         return FileteInspeccionado(
             id_filete=str(uuid.uuid4()),
             track_id=estado.track_id,
+            id_track=id_track,
             timestamp_captura_ms=ts_ms,
             resultado="Conforme",
             clase_defecto=None,

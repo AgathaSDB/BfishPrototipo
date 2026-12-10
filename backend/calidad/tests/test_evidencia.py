@@ -8,7 +8,14 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from calidad import services
-from calidad.models import Alerta, ConfiguracionSistema, RegistroFilete, SeguimientoDefecto, TipoAlerta
+from calidad.models import (
+    Alerta,
+    EstadoAlerta,
+    ParametroOperacion,
+    RegistroFilete,
+    SeguimientoDefecto,
+    TipoAlerta,
+)
 
 pytestmark = pytest.mark.django_db
 CLAVE = "ClaveSegura#2026"
@@ -37,8 +44,8 @@ def test_defectuoso_guarda_evidencia_y_la_vincula_a_la_alerta(turno, payload, se
     nombre = seguimiento(filete).evidencia.name
     assert nombre.startswith("evidencias/") and nombre.endswith(f"{filete.id_filete}.jpg")
     assert (settings.MEDIA_ROOT / nombre).read_bytes() == JPEG
-    alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.DEFECTO_UNITARIO)
-    assert alerta.seguimiento.filete_id == filete.id_filete
+    alerta = Alerta.objects.get(tipo_alerta=TipoAlerta.DEFECTO)
+    assert alerta.id_filete_id == filete.id_filete
     datos = services.serializar_alerta(alerta)
     assert datos["filete"]["evidencia_url"] == reverse("evidencia", args=[filete.id_filete])
     assert datos["filete"]["retirado"] is False
@@ -49,7 +56,7 @@ def test_defectuoso_guarda_evidencia_y_la_vincula_a_la_alerta(turno, payload, se
     ["no-es-base64!!", base64.b64encode(b"GIF89a....").decode(), ""],
 )
 def test_evidencia_invalida_no_impide_registrar_el_filete(turno, payload, evidencia):
-    datos = payload("Defectuoso", "Espina", 0.8, evidencia_jpg=evidencia)
+    datos = payload("Defectuoso", "Espina o agalla", 0.8, evidencia_jpg=evidencia)
     assert services.procesar_inferencia(datos)["registrado"] is True
     filete = RegistroFilete.objects.get(pk=datos["id_filete"])
     assert not seguimiento(filete).evidencia, "la alerta y su seguimiento se registran igual"
@@ -87,7 +94,7 @@ def test_vista_de_evidencia_exige_sesion_y_entrega_jpeg(client, operario, turno,
 
 
 def test_vista_de_evidencia_sin_imagen_responde_404(client, operario, turno, payload):
-    datos = payload("Defectuoso", "Espina", 0.8)
+    datos = payload("Defectuoso", "Espina o agalla", 0.8)
     services.procesar_inferencia(datos)
     r = ingresar(client, operario).get(reverse("evidencia", args=[datos["id_filete"]]))
     assert r.status_code == 404
@@ -104,7 +111,7 @@ def test_dashboard_muestra_la_galeria_de_evidencias(client, operario, turno, pay
 def test_polling_entrega_el_filete_de_la_alerta(client, operario, turno, payload):
     filete = defectuoso(payload)
     alertas = ingresar(client, operario).get("/api/estado/").json()["alertas"]
-    unitaria = next(a for a in alertas if a["tipo_alerta"] == TipoAlerta.DEFECTO_UNITARIO)
+    unitaria = next(a for a in alertas if a["tipo_alerta"] == TipoAlerta.DEFECTO)
     assert unitaria["filete"]["id_filete"] == str(filete.id_filete)
     assert unitaria["filete"]["clase_defecto"] == "Hematoma"
 
@@ -121,6 +128,7 @@ def test_operario_confirma_el_retiro_con_su_tiempo_de_reaccion(client, operario,
     assert r.status_code == 200 and r.json()["tiempo_reaccion_ms"] == 1450.0
     s = seguimiento(filete)
     assert s.retirado_en is not None and s.retirado_por == operario
+    assert filete.alertas.get().estado == EstadoAlerta.ATENDIDA
     # Confirmar de nuevo no cambia el primer registro.
     client.post(
         reverse("api_retiro"),
@@ -204,14 +212,14 @@ def test_reporte_resume_los_retiros(client, supervisor, operario, turno, payload
     services.registrar_retiro(operario, filete.id_filete, 700)
     r = ingresar(client, supervisor).get(reverse("reportes") + "?formato=csv")
     encabezado, fila = r.content.decode().strip().splitlines()
-    assert encabezado.endswith("retiros_confirmados") and fila.endswith(";1")
+    assert encabezado.endswith("retiros_confirmados;merma_balanza_kg") and fila.endswith(";1;")
     assert ingresar(client, supervisor).get(reverse("reportes") + "?formato=pdf").status_code == 200
 
 
 # ----------------------------------------------------------- cámara del teléfono
 def test_comando_configurar_camara_acepta_el_nombre_anterior(config):
     call_command("configurar_camara", "--fuente", "iphone", "--direccion", "192.168.0.20", stdout=StringIO())
-    c = ConfiguracionSistema.actual()
+    c = ParametroOperacion.actual()
     assert c.fuente_camara == "telefono"
     assert c.telefono_direccion == "http://192.168.0.20:4747/video"
 

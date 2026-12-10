@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% load static l10n %}
 {% block titulo %}Turno #{{ turno.id_turno }} · Bfish{% endblock %}
-{% block encabezado %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}{% endblock %}
+{% block encabezado %}Turno #{{ turno.id_turno }}: {{ turno.nombre_turno }}, lote {{ turno.codigo_lote }}{% endblock %}
 {% block bajada %}<p>Abierto el {{ turno.fecha_inicio|date:"d-m-Y H:i" }} por {{ turno.id_usuario.username }} ·
-  {% if turno.fecha_cierre %}cerrado el {{ turno.fecha_cierre|date:"d-m-Y H:i" }}{% else %}en curso{% endif %}</p>{% endblock %}
+  {% if turno.fecha_cierre %}cerrado el {{ turno.fecha_cierre|date:"d-m-Y H:i" }}{% else %}en curso{% endif %} ·
+  umbrales de la configuración n.º {{ turno.id_config_id }} (confianza {{ turno.id_config.umbral_confianza }}, merma {{ turno.id_config.umbral_merma_pct }} %)</p>{% endblock %}
 {% block acciones %}
   <a class="btn btn-secundario" href="{% url 'reportes' %}">Volver a reportes</a>
   <a class="btn btn-primary" href="{% url 'detalle_turno_csv' turno.id_turno %}">Descargar trazabilidad (CSV)</a>
@@ -65,21 +66,59 @@
 </section>
 
 <section class="panel mt-3">
-  <div class="panel-cabeza"><h2>Bitácora de desviaciones y auditoría</h2></div>
+  <div class="panel-cabeza"><h2>Merma en balanza</h2><span class="small texto-3">KPI 4</span></div>
+  <div class="panel-cuerpo">
+    <p class="mb-3">{% if turno.merma_balanza_kg is not None %}Merma pesada al cierre: <strong>{{ turno.merma_balanza_kg }} kg</strong>.{% else %}Aún no se registra el pesaje de la merma de este turno.{% endif %}</p>
+    <form method="post" action="{% url 'registrar_merma_balanza' turno.id_turno %}" class="d-flex flex-wrap gap-2 align-items-end">
+      {% csrf_token %}
+      <div>
+        <label class="form-label" for="id_merma_balanza_kg">Merma pesada (kg)</label>
+        <input class="form-control" style="max-width: 200px" type="number" step="0.01" min="0" required
+               id="id_merma_balanza_kg" name="merma_balanza_kg" value="{{ turno.merma_balanza_kg|default_if_none:''|unlocalize }}">
+      </div>
+      <button class="btn btn-secundario" type="submit">{% if turno.merma_balanza_kg is not None %}Corregir pesaje{% else %}Registrar pesaje{% endif %}</button>
+    </form>
+  </div>
+</section>
+
+<section class="panel mt-3">
+  <div class="panel-cabeza"><h2>Alertas de merma y medidas correctivas</h2></div>
   <div class="table-responsive">
     <table class="tabla">
-      <thead><tr><th>Hora</th><th>Evento</th><th class="num">Valor</th><th>Usuario</th><th>Medida correctiva</th></tr></thead>
+      <thead><tr><th>Hora</th><th class="num">Merma</th><th class="num">Umbral</th><th>Estado</th><th>Medida correctiva</th></tr></thead>
       <tbody>
         {% for a in bitacora %}
         <tr>
           <td>{{ a.timestamp_alerta|date:"d-m H:i:s" }}</td>
-          <td>{{ a.get_tipo_alerta_display }}</td>
-          <td class="num">{% if a.tipo_alerta == "Merma Critica" %}{{ a.umbral_disparado }} %{% elif a.tipo_alerta == "Ajuste de Umbral" %}{{ a.umbral_disparado }}{% else %}—{% endif %}</td>
-          <td>{{ a.id_usuario.username|default:"Sistema" }}</td>
-          <td>{% if a.medida_correctiva %}{{ a.medida_correctiva.get_decision_display }}: {{ a.medida_correctiva.descripcion }}{% elif a.tipo_alerta == "Merma Critica" %}<span class="pill pill--alerta">Pendiente</span>{% else %}—{% endif %}</td>
+          <td class="num">{{ a.valor_detectado }} %</td>
+          <td class="num">{{ a.umbral_disparado }} %</td>
+          <td>{{ a.estado }}</td>
+          <td>{% if a.medida_correctiva %}{{ a.medida_correctiva.resultado }}, por {{ a.medida_correctiva.id_usuario.username }}. Causa: {{ a.medida_correctiva.causa }}. Acción: {{ a.medida_correctiva.accion_aplicada }}{% else %}<span class="pill pill--alerta">Sin medida</span>{% endif %}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="texto-3">Sin desviaciones ni ajustes registrados en este turno.</td></tr>
+        <tr><td colspan="5" class="texto-3">El turno no tuvo alertas de merma.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel mt-3">
+  <div class="panel-cabeza"><h2>Cambios auditados</h2><span class="small texto-3">Tabla Auditoria_Cambio</span></div>
+  <div class="table-responsive">
+    <table class="tabla">
+      <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Entidad</th><th>Acción</th><th>Cambio</th></tr></thead>
+      <tbody>
+        {% for c in cambios %}
+        <tr>
+          <td>{{ c.fecha_hora|date:"d-m H:i:s" }}</td>
+          <td>{{ c.id_usuario.username }}</td>
+          <td>{{ c.entidad_afectada }} n.º {{ c.id_registro }}</td>
+          <td>{{ c.accion }}</td>
+          <td class="small">{% for clave, valor in c.valor_nuevo.items %}{% if c.valor_anterior %}{% for clave_a, valor_a in c.valor_anterior.items %}{% if clave_a == clave and valor_a != valor %}{{ clave }}: {{ valor_a|default_if_none:"vacío" }} → {{ valor|default_if_none:"vacío" }}<br>{% endif %}{% endfor %}{% else %}{{ clave }}: {{ valor|default_if_none:"vacío" }}<br>{% endif %}{% endfor %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="texto-3">Sin cambios registrados durante el turno.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,6 +1,6 @@
 """Pruebas del conteo por tracking y la decisión de calidad por filete."""
 
-from bfish_vision.agregador import AgregadorFiletes
+from bfish_vision.agregador import AgregadorFiletes, NumeradorTracks
 from bfish_vision.modelos import Deteccion
 
 
@@ -57,7 +57,7 @@ def test_se_conserva_el_defecto_de_mayor_confianza():
         [filete(1, 480)],
     ]
     res = recorrer(ag, pasos)
-    assert res[0].clase_defecto == "Descoloracion"
+    assert res[0].clase_defecto == "Descoloración"
 
 
 def test_defecto_fuera_del_filete_no_se_asocia():
@@ -110,8 +110,10 @@ def test_payload_cumple_el_contrato_del_backend():
         "resultado",
         "clase_defecto",
         "confianza_yolo",
+        "id_track",
         "track_id",
     }
+    assert payload["id_track"] == 1
     assert payload["tipo"] == "inferencia"
     assert payload["timestamp_captura"] == 2000.0
 
@@ -176,3 +178,24 @@ def test_permanencia_defecto_fugaz_no_descarta_al_salir():
     ag = AgregadorFiletes(ancho_frame=1000, modo="permanencia", frames_perdida=5)
     pasos = [[filete(8, 300), defecto("hematoma", 340, 0.9)]] * 2 + [[filete(8, 300)]] * 10 + [[]] * 8
     assert [r.resultado for r in recorrer(ag, pasos)] == ["Conforme"]
+
+
+def test_id_track_es_correlativo_aunque_bytetrack_reinicie(tmp_path):
+    """UNIQUE (id_turno, id_track): el número no se repite al reiniciar el motor."""
+    ruta = tmp_path / "ultimo_id_track.txt"
+    ag = AgregadorFiletes(ancho_frame=1000, numerador=NumeradorTracks(ruta))
+    primeros = recorrer(ag, [[filete(1, 400), filete(2, 300)], [filete(1, 450), filete(2, 350)]])
+    primeros += recorrer(ag, [[filete(2, 520)]])
+    # Motor reiniciado: ByteTrack vuelve a numerar desde 1, el contador sigue.
+    ag2 = AgregadorFiletes(ancho_frame=1000, numerador=NumeradorTracks(ruta))
+    segundos = recorrer(ag2, [[filete(1, 400)], [filete(1, 450)]])
+    assert [r.id_track for r in primeros] == [1, 2]
+    assert [r.track_id for r in segundos] == [1]
+    assert [r.id_track for r in segundos] == [3]
+    assert ruta.read_text(encoding="utf-8") == "3"
+
+
+def test_numerador_con_archivo_ilegible_parte_de_cero(tmp_path):
+    ruta = tmp_path / "ultimo_id_track.txt"
+    ruta.write_text("no es un número", encoding="utf-8")
+    assert NumeradorTracks(ruta).siguiente() == 1

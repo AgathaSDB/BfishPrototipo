@@ -10,7 +10,7 @@ import logging
 from django.core.management.base import BaseCommand, CommandError
 
 from calidad import services
-from calidad.models import ConfiguracionSistema, FuenteCamara
+from calidad.models import FuenteCamara, ParametroOperacion
 
 auditoria = logging.getLogger("bfish.auditoria")
 
@@ -27,7 +27,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **op):
         fuente = ALIAS.get(op["fuente"], op["fuente"])
-        config = ConfiguracionSistema.actual()
+        config = ParametroOperacion.actual()
         url = services.normalizar_direccion_telefono(op["direccion"])
         if fuente == FuenteCamara.TELEFONO and not (url or config.telefono_direccion):
             raise CommandError("Indique --direccion con la IP que muestra DroidCam.")

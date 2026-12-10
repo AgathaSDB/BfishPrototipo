@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
-from .models import Rol
+from .models import NombreRol
 
 
 def rol_requerido(rol: str):
@@ -25,8 +25,8 @@ def rol_requerido(rol: str):
     return decorador
 
 
-supervisor_requerido = rol_requerido(Rol.SUPERVISOR)
-administrador_requerido = rol_requerido(Rol.ADMINISTRADOR)
+supervisor_requerido = rol_requerido(NombreRol.SUPERVISOR)
+administrador_requerido = rol_requerido(NombreRol.ADMINISTRADOR)
 
 
 class EsSupervisor(BasePermission):

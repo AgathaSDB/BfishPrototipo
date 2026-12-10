@@ -13,9 +13,10 @@ def test_prueba_cp02_genera_evidencia_y_cumple(config, tmp_path):
     call_command("prueba_cp02", salida=str(tmp_path), stdout=StringIO())
     resultado = json.loads((tmp_path / "escenario_rbac.json").read_text(encoding="utf-8"))
     assert resultado["operario"]["http"] == 403 and resultado["operario"]["sin_cambio"]
-    assert resultado["supervisor"]["persistido"] and resultado["auditoria_bd"]["filas_supervisor"] == 2
+    assert resultado["supervisor"]["persistido"] and resultado["auditoria_bd"]["filas_supervisor"] == 1
     assert resultado["cumple"] is True
-    assert "Consulta SQL de auditoría" in (tmp_path / "escenario_rbac.txt").read_text(encoding="utf-8")
+    texto = (tmp_path / "escenario_rbac.txt").read_text(encoding="utf-8")
+    assert "FROM auditoria_cambio" in texto and "Configuracion_Umbral | " in texto
 
 
 def test_prueba_cp03_detecta_la_alerta_y_el_evento_ws(config, tmp_path):
@@ -25,7 +26,7 @@ def test_prueba_cp03_detecta_la_alerta_y_el_evento_ws(config, tmp_path):
     assert resumen["lotes_con_alerta"] == 1 and resumen["registro_alerta_por_lote"] == [28]
     assert resumen["lotes_con_evento_ws"] == 1
     assert (tmp_path / "tiempos_escritura.csv").read_text(encoding="utf-8").count("\n") == 31
-    assert "Merma Critica" in (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
+    assert "| Merma | 3.57 | 2.00 | Activa |" in (tmp_path / "alerta_merma.txt").read_text(encoding="utf-8")
 
 
 def test_prueba_cp03_por_lotes(config, tmp_path):

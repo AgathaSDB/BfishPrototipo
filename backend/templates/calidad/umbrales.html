@@ -22,20 +22,30 @@
         </div>
         {% endfor %}
         <button class="btn btn-primary" type="submit">Guardar umbrales</button>
-        <p class="small texto-3 mt-3 mb-0">Última modificación: {{ config.actualizado_en|date:"d-m-Y H:i" }}{% if config.actualizado_por %}, por {{ config.actualizado_por.username }}{% endif %}.</p>
+        {% if config.pk %}
+        <p class="small texto-3 mt-3 mb-0">Configuración vigente n.º {{ config.id_config }}, desde el {{ config.vigente_desde|date:"d-m-Y H:i" }}, definida por {{ config.id_usuario.username }}. Cada cambio crea una configuración nueva y los turnos abiertos conservan la suya.</p>
+        {% else %}
+        <p class="small texto-3 mt-3 mb-0">Aún no se guarda ninguna configuración: se muestran los valores de diseño.</p>
+        {% endif %}
       </form>
     </section>
   </div>
   <div class="col-xl-6">
     <section class="panel">
-      <div class="panel-cabeza"><h2>Historial de ajustes</h2></div>
+      <div class="panel-cabeza"><h2>Historial de ajustes</h2><span class="small texto-3">Tabla Auditoria_Cambio</span></div>
       <table class="tabla">
-        <thead><tr><th>Fecha</th><th>Usuario</th><th class="num">Nuevo valor</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th class="num">Confianza</th><th class="num">Merma</th></tr></thead>
         <tbody>
           {% for a in historial %}
-          <tr><td>{{ a.timestamp_alerta|date:"d-m-Y H:i:s" }}</td><td>{{ a.id_usuario.username|default:"—" }}</td><td class="num">{{ a.umbral_disparado }}</td></tr>
+          <tr>
+            <td>{{ a.fecha_hora|date:"d-m-Y H:i:s" }}</td>
+            <td>{{ a.id_usuario.username }}</td>
+            <td>{{ a.accion }} n.º {{ a.id_registro }}</td>
+            <td class="num">{% if a.valor_anterior %}{{ a.valor_anterior.umbral_confianza }} → {% endif %}{{ a.valor_nuevo.umbral_confianza }}</td>
+            <td class="num">{% if a.valor_anterior %}{{ a.valor_anterior.umbral_merma_pct }} → {% endif %}{{ a.valor_nuevo.umbral_merma_pct }} %</td>
+          </tr>
           {% empty %}
-          <tr><td colspan="3" class="texto-3">Sin ajustes registrados durante turnos abiertos.</td></tr>
+          <tr><td colspan="5" class="texto-3">Sin ajustes registrados.</td></tr>
           {% endfor %}
         </tbody>
       </table>

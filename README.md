@@ -198,7 +198,7 @@ Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras
   *Conforme* cuando sale de la imagen o tras ~6 s a la vista. Se descartan destellos (< 8 fotogramas) y objetos
   con confianza media de filete < 0,75. Las detecciones bajo el umbral se dibujan como «posible …» y no cuentan.
   Para una cinta real existe el modo `--decision linea` (cruce de una línea vertical).
-* **Alerta de Defecto Unitario:** por cada filete defectuoso → panel rojo «Retirar pieza» sobre el video, con
+* **Alerta de defecto (tipo `Defecto`):** por cada filete defectuoso → panel rojo «Retirar pieza» sobre el video, con
   el fotograma de evidencia, la cuenta regresiva (3,0 s de tránsito − latencia medida) y el botón
   «Pieza retirada», que registra el tiempo de reacción del operario. También se muestra si el WebSocket cae.
 * **Panel didáctico:** la franja de estado dice en una frase cómo está la línea (en control, cerca del
@@ -207,8 +207,14 @@ Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras
 * **Evidencia de defectos:** el motor envía un JPEG del filete con el defecto marcado; se guarda en
   `media/evidencias/AAAA/MM/DD/<id_filete>.jpg`, se ve en la galería del Dashboard y en la trazabilidad del
   turno, y solo se entrega con sesión iniciada.
-* **Alerta de Merma Crítica:** tasa del turno > umbral (2 %) después de un mínimo de 20 filetes. No se repite
-  mientras no se registre la medida correctiva; tras ella se reevalúa cada 20 filetes nuevos.
+* **Alerta de merma (tipo `Merma`):** tasa del turno > umbral (2 %) después de un mínimo de 20 filetes. No se
+  repite mientras no se registre la medida correctiva (causa, acción aplicada y resultado); tras ella se
+  reevalúa cada 20 filetes nuevos. Estados de toda alerta: `Activa` → `Atendida` (retiro confirmado o medida
+  registrada) → `Cerrada` (al cerrar el turno).
+* **Auditoría (`auditoria_cambio`, solo inserciones):** apertura y cierre de turnos, pesaje de merma, cambios de
+  umbral (cada cambio crea una `configuracion_umbral` nueva), medidas correctivas y altas, cambios y
+  desactivaciones de usuarios, con valor anterior y nuevo en JSON. Disparadores de base de datos impiden
+  modificar o borrar filas.
 * **Resiliencia:** reconexión de cámara cada 3 s, buffer JSON en disco si PostgreSQL cae (se sincroniza
   automáticamente cada 10 s), *polling* HTTP cada 1 s si se cae el WebSocket, `restart: always` en Docker.
 * **KPI 2 (latencia):** el Dashboard mide `t_render − t_captura` por cada alerta; se guarda por filete y en
@@ -222,11 +228,17 @@ Contraseñas con PBKDF2 + sal (campo `password_hash`), sesiones que expiran tras
 
 ```json
 {"tipo": "inferencia", "token": "…", "id_filete": "uuid4", "timestamp_captura": 1764633600123.4,
- "resultado": "Defectuoso", "clase_defecto": "Hematoma", "confianza_yolo": 0.91, "track_id": 12,
- "evidencia_jpg": "<JPEG en base64, solo si es Defectuoso>"}
+ "resultado": "Defectuoso", "clase_defecto": "Hematoma", "confianza_yolo": 0.91, "id_track": 1532,
+ "track_id": 12, "evidencia_jpg": "<JPEG en base64, solo si es Defectuoso>"}
 ```
-Acuse: `{"ok": true, "resultado": {...}, "config": {"umbral_confianza": 0.5, ...}}`. Clases válidas:
-`Hematoma`, `Espina`, `Anomalia de corte`, `Descoloracion`.
+Acuse: `{"ok": true, "resultado": {...}, "config": {"umbral_confianza": 0.5, ...}}`. Clases válidas (dominio
+de `clase_defecto`, Anexo 8): `Hematoma`, `Espina o agalla`, `Anomalía de corte`, `Descoloración`.
+
+`id_track` es el número de pieza que se guarda en `registro_filete` con `UNIQUE (id_turno, id_track)`: una
+pieza ya contada en el turno se rechaza (`id_track_duplicado`). ByteTrack vuelve a numerar desde 1 cada vez
+que el motor o la cámara se reinician, así que el motor asigna a cada pieza decidida el siguiente número de un
+contador guardado en `vision/logs/ultimo_id_track.txt`; `track_id` es el número interno de ByteTrack y solo
+sirve para depurar. Un motor antiguo que envía solo `track_id` sigue siendo aceptado.
 
 ---
 
@@ -249,10 +261,12 @@ incluye las imágenes de evidencia).
 
 ## Diferencias respecto al informe (para documentar)
 
-* Se agregaron cuatro tablas auxiliares; las 4 entidades del Anexo 5 se mantienen tal cual:
-  `configuracion_sistema` (umbrales y cámara vigentes), `medida_correctiva` (acción del Supervisor, Proceso 3
-  del BPMN), `seguimiento_defecto` (evidencia, latencia y retiro de cada filete defectuoso) y
-  `disponibilidad_turno` (KPI 3).
+* Las 8 entidades del Anexo 8 (Tabla A7) se implementan con los mismos nombres de tabla y columna: `rol`,
+  `usuario`, `configuracion_umbral`, `lote_turno`, `registro_filete`, `alerta`, `medida_correctiva` y
+  `auditoria_cambio` (55 columnas más el atributo derivado `total_filetes`, que se calcula con COUNT).
+  Se suman tres tablas auxiliares que no alteran esas entidades: `seguimiento_defecto` (evidencia, latencia y
+  retiro de cada filete defectuoso), `disponibilidad_turno` (KPI 3 y desconexiones de cámara) y
+  `parametro_operacion` (cámara activa y mínimo de 20 filetes para evaluar la merma).
 * La cámara del prototipo es un teléfono (DroidCam por WiFi) o la webcam del computador; en planta se usa la
   Basler GigE IP67 (`--fuente basler:IP`).
 * El modelo se pre-entrenó con el dataset público LaksData más 150 imágenes con hematomas sintéticos; el KPI 1
