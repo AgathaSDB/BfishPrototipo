@@ -6,8 +6,9 @@
   Criterio: 100 % de servicios saludables en 60 s o menos desde que se inicia Docker
   Desktop, y respuesta HTTP 200 del Dashboard en menos de 200 ms.
 
-  Se detienen la demo, el contenedor de PostgreSQL y Docker Desktop; luego se
-  cronometra el arranque de cada servicio:
+  Se detienen la demo, el contenedor de PostgreSQL y Docker Desktop (si Docker tiene
+  contenedores de otros proyectos en marcha, Docker Desktop no se cierra y el arranque
+  en frio cubre solo los servicios del prototipo); luego se cronometra el arranque:
     1. Docker Desktop responde (docker info)
     2. Contenedor bfish-postgres en estado healthy
     3. Backend Django responde /api/salud/ con HTTP 200 (base de datos conectada)
@@ -65,15 +66,26 @@ Get-CimInstance Win32_Process | Where-Object {
 } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 if (Docker-Responde) { & docker compose -f $Compose stop | Out-Null }
 
-$metodoParada = "docker desktop stop"
-& docker desktop stop *> $null
-if ($LASTEXITCODE -ne 0) {
-    $metodoParada = "cierre del proceso Docker Desktop"
-    Get-Process "Docker Desktop" -ErrorAction SilentlyContinue | Stop-Process -Force
-    & wsl --shutdown *> $null
+# Si Docker tiene contenedores de otros proyectos en marcha, no se cierra Docker Desktop:
+# el arranque en frio cubre solo los servicios del prototipo.
+$otros = @()
+if (Docker-Responde) {
+    $otros = @(& docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -and $_ -ne "bfish-postgres" })
 }
-$frio = Esperar { -not (Docker-Responde) } 90
-Write-Host "Docker detenido: $frio (metodo: $metodoParada)"
+if ($otros.Count -gt 0) {
+    $metodoParada = "solo servicios del prototipo (Docker Desktop sigue activo por otros contenedores: " + ($otros -join ", ") + ")"
+    $frio = -not ((& docker inspect -f "{{.State.Running}}" bfish-postgres 2>$null) -eq "true")
+} else {
+    $metodoParada = "docker desktop stop"
+    & docker desktop stop *> $null
+    if ($LASTEXITCODE -ne 0) {
+        $metodoParada = "cierre del proceso Docker Desktop"
+        Get-Process "Docker Desktop" -ErrorAction SilentlyContinue | Stop-Process -Force
+        & wsl --shutdown *> $null
+    }
+    $frio = Esperar { -not (Docker-Responde) } 90
+}
+Write-Host "Servicios detenidos: $frio (metodo: $metodoParada)"
 Start-Sleep -Seconds 5
 
 # --------------------------------------------------------------- 1. Arranque cronometrado
@@ -87,11 +99,15 @@ $reloj = [System.Diagnostics.Stopwatch]::StartNew()
 $inicio = Get-Date
 Write-Host "T0 = $($inicio.ToString('HH:mm:ss.fff')): arranque"
 
-$metodoArranque = "docker desktop start"
-& docker desktop start *> $null
-if ($LASTEXITCODE -ne 0) {
-    $metodoArranque = "Docker Desktop.exe"
-    if (Test-Path $DockerExe) { Start-Process $DockerExe }
+if ($otros.Count -gt 0) {
+    $metodoArranque = "Docker Desktop ya activo"
+} else {
+    $metodoArranque = "docker desktop start"
+    & docker desktop start *> $null
+    if ($LASTEXITCODE -ne 0) {
+        $metodoArranque = "Docker Desktop.exe"
+        if (Test-Path $DockerExe) { Start-Process $DockerExe }
+    }
 }
 $okDocker = Esperar { Docker-Responde } 240
 $tDocker = $reloj.Elapsed.TotalSeconds
@@ -158,7 +174,8 @@ $resumen = [ordered]@{
     caso = "CP-01"
     fecha = (Get-Date -Format "yyyy-MM-ddTHH:mm:ss")
     equipo = $env:COMPUTERNAME
-    docker_detenido_antes = $frio
+    servicios_detenidos_antes = $frio
+    otros_contenedores = ($otros -join ", ")
     metodo_parada = $metodoParada
     metodo_arranque = $metodoArranque
     t0 = $inicio.ToString("HH:mm:ss.fff")
