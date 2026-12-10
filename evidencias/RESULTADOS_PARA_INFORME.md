@@ -172,13 +172,13 @@ CP-04 está **No ejecutado**: el equipo lo postergó. Una evaluación accidental
 
 ## 4. Licencia AGPL-3.0
 
-No recibí el prompt de licencia, así que no hice esa revisión completa. Lo que sí revisé en el código el 10/12/2026:
+El prompt de licencia no estaba disponible, así que esa revisión completa no se hizo. Lo que sí se revisó en el código el 10/12/2026:
 
 * **Dependencia de Ultralytics:** `vision/requirements.txt` exige `ultralytics>=8.3,<9` (instalada 8.4.226). Ultralytics se publica bajo AGPL-3.0. Se importa en 5 archivos: `vision/bfish_vision/detectores.py`, `vision/entrenamiento/entrenar.py`, `vision/entrenamiento/evaluar.py`, `scripts/pruebas/cp04_yolo.py` y `scripts/pruebas/cp05_bytetrack.py`. Los pesos `best.pt` se entrenaron con Ultralytics.
 * **Archivo LICENSE:** no existe en el repositorio, y GitHub no le asigna licencia.
 * **Avisos de licencia:** no hay avisos de AGPL ni de otra licencia en el código ni en el README. Solo hay dos menciones: la tipografía Barlow (SIL Open Font License) en `scripts/descargar_estaticos.py`, y una nota en `docs/laksdata.md` que pide verificar la licencia de LaksData en DataverseNO.
 * **Visibilidad:** el repositorio `AgathaSDB/BfishPrototipo` es **público** en GitHub.
-* **Qué habría que revisar:** si se mantiene Ultralytics, el equipo debe decidir cómo cumplir la AGPL-3.0: agregar un LICENSE compatible, avisos de licencia y acceso al código para quienes usen el sistema por red, u optar por la licencia empresarial de Ultralytics. También falta confirmar la licencia de LaksData. No soy abogado: esto es solo lo que se encontró en el código, para que el equipo lo evalúe.
+* **Qué habría que revisar:** si se mantiene Ultralytics, el equipo debe decidir cómo cumplir la AGPL-3.0: agregar un LICENSE compatible, avisos de licencia y acceso al código para quienes usen el sistema por red, u optar por la licencia empresarial de Ultralytics. También falta confirmar la licencia de LaksData. Esto no es una revisión legal: es solo lo que se encontró en el código, para que el equipo lo evalúe.
 
 ---
 
