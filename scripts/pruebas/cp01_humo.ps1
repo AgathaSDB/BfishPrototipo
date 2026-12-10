@@ -1,12 +1,13 @@
 <#
-  CP-01 Prueba de humo (adaptada al prototipo en Windows).
+  CP-01 Prueba de humo, adaptada al entorno de prueba acordado por el equipo
+  (Windows + Docker Desktop, sin Ubuntu Server, sin Nginx y sin HTTPS; ver
+  evidencias\ADAPTACION_PRUEBAS.md).
 
-  Informe: arranque en frio de los contenedores (inferencia, Django, Nginx HTTPS/TLS y
-  PostgreSQL) tras reiniciar Ubuntu Server; criterio: 100 % de servicios saludables en
-  60 s o menos y respuesta HTTPS 200 del Dashboard en menos de 200 ms.
+  Criterio: 100 % de servicios saludables en 60 s o menos desde que se inicia Docker
+  Desktop, y respuesta HTTP 200 del Dashboard en menos de 200 ms.
 
-  Prototipo: no hay Ubuntu Server ni Nginx/TLS. Se detienen la demo, el contenedor de
-  PostgreSQL y Docker Desktop; luego se cronometra el arranque de cada servicio:
+  Se detienen la demo, el contenedor de PostgreSQL y Docker Desktop; luego se
+  cronometra el arranque de cada servicio:
     1. Docker Desktop responde (docker info)
     2. Contenedor bfish-postgres en estado healthy
     3. Backend Django responde /api/salud/ con HTTP 200 (base de datos conectada)
@@ -175,7 +176,8 @@ $resumen = [ordered]@{
     contenedor_postgres = "$inspeccion"
     postgres_version = "$versionPg".Trim()
     docker_version = "$versionDocker"
-    protocolo = "HTTP (sin Nginx ni TLS en el prototipo)"
+    entorno = "Windows + Docker Desktop (PostgreSQL 16), Django y motor de vision por HTTP"
+    criterio = "100 % de servicios saludables en <= 60 s y HTTP 200 del Dashboard en < 200 ms"
 }
 $resumen | ConvertTo-Json -Depth 5 | Out-File (Join-Path $Ev "resumen_$sello.json") -Encoding utf8
 $resumen | ConvertTo-Json -Depth 5 | Write-Host
