@@ -16,9 +16,10 @@ echo ==== Python y paquetes >> %OUT%
 ".venv\Scripts\python.exe" --version >> %OUT% 2>&1
 ".venv\Scripts\python.exe" -c "import django, rest_framework, channels, cv2, ultralytics, torch; print(\"Django\", django.get_version()); print(\"DRF\", rest_framework.VERSION); print(\"Channels\", channels.__version__); print(\"OpenCV\", cv2.__version__); print(\"Ultralytics\", ultralytics.__version__); print(\"PyTorch\", torch.__version__, \"CUDA\", torch.version.cuda, \"GPU disponible\", torch.cuda.is_available())" >> %OUT% 2>&1
 ".venv\Scripts\python.exe" -m pip show coverage ruff flake8 locust >> %OUT% 2>&1
-echo ==== PostgreSQL local >> %OUT%
-where psql >> %OUT% 2>&1
+echo ==== PostgreSQL (contenedor bfish-postgres) >> %OUT%
+docker exec bfish-postgres psql -U bfish -d bfish -tAc "SELECT version()" >> %OUT% 2>&1
+docker inspect -f "imagen={{.Config.Image}} salud={{.State.Health.Status}} reinicio={{.HostConfig.RestartPolicy.Name}}" bfish-postgres >> %OUT% 2>&1
 echo ==== Git >> %OUT%
 git log --oneline -1 >> %OUT% 2>&1
 echo Listo: %OUT%
-timeout /t 5
+timeout /t 20
