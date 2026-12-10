@@ -1,0 +1,89 @@
+# Plan de pruebas del informe: ejecuta CP-02 y CP-03 en Ubuntu 24.04 con
+# PostgreSQL 16 (el stack declarado) y publica las evidencias como artefacto.
+# Se lanza a mano desde la pestaña Actions o con: gh workflow run pruebas.yml
+name: Plan de pruebas (CP-02 y CP-03)
+
+on:
+  workflow_dispatch:
+    inputs:
+      lotes:
+        description: "Lotes simulados para la repetición de CP-03"
+        default: "100"
+
+jobs:
+  cp02-cp03:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: bfish
+          POSTGRES_USER: bfish
+          POSTGRES_PASSWORD: bfish
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bfish" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DB: postgres
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: bfish
+      EV: ${{ github.workspace }}/evidencias_ci
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Entorno de prueba
+        run: |
+          mkdir -p "$EV/CP-02" "$EV/CP-03" "$EV/entorno"
+          {
+            echo "Fecha: $(TZ=America/Santiago date '+%d-%m-%Y %H:%M:%S %Z')"
+            echo "Runner: GitHub Actions ${RUNNER_OS} ${ImageOS:-} ${ImageVersion:-}"
+            . /etc/os-release && echo "SO: $PRETTY_NAME"; uname -r
+            echo "CPU: $(nproc) núcleos, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+            echo "RAM: $(free -g | awk '/Mem:/ {print $2}') GB"
+            python --version
+            pip show django djangorestframework channels coverage ruff pytest psycopg | grep -E '^(Name|Version)'
+            python manage.py shell -c "from django.db import connection; c=connection.cursor(); c.execute('select version()'); print(c.fetchone()[0])"
+          } 2>&1 | tee "$EV/entorno/entorno_ci.txt"
+      - name: "CP-02: pruebas RBAC (Django)"
+        continue-on-error: true
+        run: pytest calidad/tests/test_cp02_rbac.py -v 2>&1 | tee "$EV/CP-02/tests_rbac.txt"
+      - name: "CP-02: suite completa con cobertura"
+        continue-on-error: true
+        run: pytest --cov --cov-report=term 2>&1 | tee "$EV/CP-02/cobertura.txt"
+      - name: "CP-02: PEP 8 (Ruff)"
+        continue-on-error: true
+        run: |
+          { echo '$ ruff check ..'; ruff check ..; echo '$ ruff format --check ..'; ruff format --check ..; } 2>&1 | tee "$EV/CP-02/ruff.txt"
+      - name: Base de prueba (PostgreSQL 16 del runner)
+        run: |
+          python manage.py migrate --noinput
+          python manage.py crear_usuarios_demo
+          python manage.py poblar_demo --turnos 20
+      - name: "CP-02: escenario RBAC sobre la base de prueba"
+        continue-on-error: true
+        run: python manage.py prueba_cp02 --salida "$EV/CP-02"
+      - name: "CP-03: 100 registros, 3 defectuosos al final"
+        continue-on-error: true
+        run: python manage.py prueba_cp03 --salida "$EV/CP-03" 2>&1 | tee "$EV/CP-03/salida.txt"
+      - name: "CP-03: repetición con lotes simulados"
+        continue-on-error: true
+        run: python manage.py prueba_cp03 --salida "$EV/CP-03" --lotes "${{ inputs.lotes || '100' }}" 2>&1 | tee "$EV/CP-03/salida_lotes.txt"
+      - name: "CP-02: integridad referencial"
+        continue-on-error: true
+        run: python manage.py prueba_integridad --salida "$EV/CP-02"
+      - name: Bitácora de auditoría
+        if: always()
+        run: cp logs/auditoria.log "$EV/CP-02/auditoria.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-cp02-cp03
+          path: evidencias_ci
