@@ -6,6 +6,7 @@
     powershell -ExecutionPolicy Bypass -File scripts\windows\iniciar_demo.ps1
     ... -Camara telefono -TelefonoIp 192.168.0.10  # camara del telefono (DroidCam)
     ... -Camara webcam                             # webcam del computador
+    ... -Camara webcam -IndiceWebcam 1             # webcam USB externa (ver LISTAR_CAMARAS.cmd)
     ... -Fuente sintetica -Detector simulado       # cinta simulada, sin camara
     ... -Fuente C:\videos\cinta.mp4                # archivo de video
   Con -Fuente auto (por defecto) la camara se elige tambien desde el Dashboard
@@ -23,6 +24,7 @@ param(
     [string]$Pesos = "modelos\best.pt",
     [double]$ProbDefecto = 0.05,
     [ValidateSet("postgres", "sqlite")][string]$BaseDatos = "postgres",
+    [ValidateRange(0, 9)][int]$IndiceWebcam = 0,
     [switch]$Mostrar
 )
 
@@ -96,7 +98,7 @@ $extra = ""
 if ($Mostrar) { $extra = "--mostrar" }
 $cmdVision = "`$host.UI.RawUI.WindowTitle='Bfish - Motor de vision'; " +
              "& '$VPy' -m bfish_vision --fuente '$Fuente' --detector $Detector --pesos '$Pesos' " +
-             "--transporte http --prob-defecto $ProbDefecto --telemetria logs\telemetria.csv $extra"
+             "--webcam $IndiceWebcam --transporte http --prob-defecto $ProbDefecto --telemetria logs\telemetria.csv $extra"
 Start-Process powershell -WorkingDirectory (Join-Path $Raiz "vision") -ArgumentList "-NoExit", "-Command", $cmdVision
 
 Start-Sleep -Seconds 2
