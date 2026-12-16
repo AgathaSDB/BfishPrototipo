@@ -47,6 +47,8 @@ Fuente principal: `entorno/entorno.txt` (tomado el 10/12/2026 a las 11:29).
 | CP-03 Lógica de descarte | Observado | Alerta y aviso por WebSocket en 100 de 100 lotes; escritura promedio 33,6 ms, pero 175 de 10.000 registros sobre 50 ms |
 | Pruebas unitarias | Cumple la meta | Cobertura 92,78 % (SQLite) y 93,03 % (PostgreSQL), meta > 80 % |
 | Linter (Ruff, reglas PEP 8) | Cumple | 0 errores |
+| CP-05 Seguimiento (16/12/2026) | Observado | Conteo 210 de 210 (error 0,0 %, sin duplicados), pero 310 identificadores para 210 piezas |
+| CP-06 Estrés (16/12/2026) | Observado | Latencia p95 175,3 ms, reportes ≤ 0,526 s, pérdida 0,499 %, VRAM 6,3 %; CPU máxima 91,2 % (24 s sobre 75 %) |
 
 ### CP-01 (Humo)
 
@@ -138,6 +140,59 @@ Fuente: `bug_log.csv`.
 | BUG-02 | Pruebas unitarias | P3 | En SQLite un disparador bloqueaba el DELETE de `auditoria_cambio` que Django usa para limpiar entre pruebas | Corregido: los disparadores de solo inserción se crean solo en PostgreSQL. Re-prueba sin esas fallas |
 | BUG-03 | Pruebas unitarias | P4 | Una prueba buscaba el texto "2.00", pero SQLite devuelve el umbral como "2" | Corregido en la prueba (sin tocar el prototipo). Re-prueba: 173 de 173 en SQLite y en PostgreSQL |
 | BUG-04 | Motor de visión | P4 | Al cerrar el navegador que mira el video, el motor imprime la traza `ConnectionAbortedError` en su consola; sigue funcionando | Abierto (no afecta CP-01 a CP-03) |
+| BUG-05 | CP-06 (script de prueba) | P4 | Al cerrar la ventana de CP-06 a mitad de la prueba, el backend y el motor que lanza el script siguen corriendo; se detuvieron con `DETENER_DEMO.cmd` | Abierto (no afecta una corrida completa) |
+
+---
+
+## 2b. Resultados de CP-05 y CP-06 (16/12/2026)
+
+Se ejecutaron sin CP-04: ninguno de los dos usa sus resultados. CP-05 usa un video simulado y CP-06 usa ese mismo video. Criterios tomados de la versión de la tesis del 16/12/2026 (Tablas 37 y 38) y del plan de pruebas, adaptados a HTTP y WS sin TLS como el resto de los casos.
+
+### CP-05 (Seguimiento con ByteTrack)
+
+| Campo | Contenido |
+|---|---|
+| Fecha(s) de ejecución | 16/12/2026: corrida 1 a las 11:44 y corrida 2 a las 11:47 |
+| Qué se hizo | `scripts\pruebas\CP05_TRACKING.cmd` generó con OpenCV un video de 1280x720 a 9 fps (2.293 fotogramas, 254,8 s) con 210 filetes que cruzan el encuadre a 0,5 m/s, separados 0,25 m, sobre fondo tipo cinta. Los filetes son recortes de la clase `filete` de las 142 imágenes de validación de LaksData (no de Bfish). Luego corrió `model.track(..., tracker="bytetrack.yaml", persist=True)` con `best.pt` en la GPU y contó los identificadores que cruzan una línea virtual en x = 640. La corrida 2 repitió todo y además guardó cada detección seguida (`pistas.csv`) para analizar los identificadores. |
+| Criterio del informe | Un identificador único por pieza, sin conteos duplicados, y error de conteo menor a 1,0 % (\|contadas − reales\| / reales) |
+| Resultado medido | Las dos corridas dieron lo mismo (mismo `conteo.csv` y mismo `sim.mp4`, MD5 `ce0d4a103f04e134c3fa1c3d8901752d`). **Conteo:** 210 de 210 piezas, error 0,0 %. Cada uno de los 210 cruces corresponde a una pieza distinta: 0 piezas contadas dos veces y 0 sin contar. **Identificadores:** ByteTrack creó 310 identificadores distintos, 100 más que piezas. 99 de esos 100 aparecen solo antes de la línea, cerca del borde de entrada (centro x mediano 91 px), duran de 2 a 4 fotogramas y tienen cajas angostas (mediana 80 px de ancho, contra 266 px de los identificadores que cruzan); el otro aparece solo después de la línea. Procesamiento en la GTX 1650: 32,4 s (70,8 fps) en la corrida 1 y 38,1 s (60,2 fps) en la corrida 2. |
+| Estado | **Observado** |
+| Causa (si es Observado) | El conteo cumple, pero no todas las piezas conservan un solo identificador durante todo el recorrido: 99 de 210 reciben un identificador breve mientras entran al encuadre, cuando solo se ve una parte del filete y la caja cambia mucho de un fotograma al siguiente (59,3 px por fotograma a 9 fps); después ByteTrack les asigna el identificador definitivo que cruza la línea. Si el equipo interpreta el criterio solo como "sin conteos duplicados en la línea", el caso quedaría Aprobado. |
+| Evidencia | `CP-05/resultado.json`, `CP-05/conteo.csv`, `CP-05/pistas.csv`, `CP-05/video.json`, `CP-05/muestra.jpg`, `CP-05/salida_terminal.txt`, `CP-05/analisis_ids.py` y `analisis_ids.txt`; corrida 1 en `CP-05/corrida1/`. El video `sim.mp4` (21,7 MB) queda solo en el notebook y no se versiona; su MD5 está en `CP-05/corrida1/sim_mp4.md5`. Script generador: `scripts/pruebas/cp05_bytetrack.py`. |
+
+### CP-06 (Estrés y rendimiento, KPI 2)
+
+| Campo | Contenido |
+|---|---|
+| Fecha(s) de ejecución | 16/12/2026: corrida 1 de 11:50:14 a 11:56:27 (interrumpida a pedido del equipo) y corrida 2 de 20:16:51 a 20:47:17 |
+| Qué se hizo | `scripts\pruebas\CP06_ESTRES_30MIN.cmd` levantó el backend (Daphne por HTTP/WS) sobre `bfish_pruebas` y el motor de visión con `best.pt`, que leyó `CP-05/sim.mp4` a 9 fps durante 30 min y envió cada filete al backend por HTTP. Abrió 5 sesiones concurrentes (2 supervisores y 3 operarios) que cargaron el Dashboard, recibieron los eventos por WebSocket y el video MJPEG, y los supervisores descargaron reportes PDF y CSV cada 2 min. Midió cada segundo la CPU del sistema, la VRAM y el uso de la GPU (nvidia-smi). |
+| Criterio del informe | VRAM 80 % o menos y CPU 75 % o menos, sin errores de memoria CUDA; pérdida de fotogramas menor a 0,5 %; latencia lógica extremo a extremo menor a 1,0 s; descarga de reportes en menos de 3,0 s |
+| Resultado medido | Corrida 2 (completa, 1.800,3 s): ver tabla siguiente. Corrida 1: interrumpida a los 6 minutos; sin resumen, no es resultado válido. |
+| Estado | **Observado** |
+| Causa (si es Observado) | Todos los criterios se cumplen salvo la CPU máxima: el promedio fue 28,8 % y el percentil 95, 58,7 %, pero 24 de 1.797 muestras (1,34 %) superaron 75 %, con un máximo de 91,2 %. 18 de ellas se concentran entre los segundos 709 y 744 de la prueba (20:28:40 a 20:29:15); en ese tramo la CPU del proceso del motor subió de 17 % a 83,2 % (20:29:05, según `telemetria_motor.csv`), y aun así el motor mantuvo 9 fps. La medición de CPU es de todo el equipo y no se registró el consumo de cada proceso, así que la causa del pico no quedó identificada. La pérdida de fotogramas (0,499 %) quedó muy cerca del límite de 0,5 %. |
+| Evidencia | `CP-06/resumen.json`, `CP-06/monitoreo.csv`, `CP-06/latencias.csv`, `CP-06/reportes.csv`, `CP-06/sesiones.csv`, `CP-06/telemetria_motor.csv`, `CP-06/backend.log`, `CP-06/motor.log`, `CP-06/preparacion.txt`, `CP-06/salida_terminal.txt`, `CP-06/analisis_cpu.py` y `analisis_cpu.txt`; corrida 1 en `CP-06_corrida1_interrumpida/` con `NOTA_INTERRUPCION.txt`. Script de carga: `scripts/pruebas/cp06_estres.py`. |
+
+**Mediciones de la corrida 2 de CP-06:**
+
+| Medición | Resultado | Criterio | Cumple |
+|---|---|---|---|
+| VRAM | 259,4 MB de 4.096 MB (6,3 %) durante toda la prueba; GPU en uso 27,4 % promedio, 43,0 % máximo | 80 % o menos | Sí |
+| CPU del sistema | Promedio 28,8 %, mediana 26,2 %, p95 58,7 %, máximo 91,2 %; 24 de 1.797 muestras sobre 75 % | 75 % o menos | No (máximo) |
+| Errores de memoria CUDA | 0 (sin "out of memory", errores ni trazas en `backend.log` y `motor.log`) | Ninguno | Sí |
+| Pérdida de fotogramas | 16.137 procesados de 16.218 esperados a 9 fps en 1.802 s: 0,499 %; 0 fallos de lectura; 8,97 fps promedio | Menor a 0,5 % | Sí |
+| Latencia lógica (captura del fotograma → llegada del evento por WebSocket a cada sesión) | 7.385 mediciones (1.477 por sesión): promedio 130,9 ms, mediana 127,2 ms, p95 175,3 ms, máximo 860,5 ms, mínimo 75,0 ms; 0 sobre 1.000 ms | Menor a 1,0 s | Sí |
+| Descarga de reportes | 60 descargas (30 PDF y 30 CSV), 60 con HTTP 200; promedio 0,238 s, máximo 0,526 s; 0 sobre 3,0 s | Menor a 3,0 s | Sí |
+| Sesiones concurrentes | 5 de 5 cargaron el Dashboard con HTTP 200 (0,061 a 0,144 s) y recibieron los 1.477 eventos | 5 sesiones | Sí |
+| Inferencia del motor | Promedio 37,5 ms, máximo 102,7 ms por fotograma | 300 ms o menos (referencia del informe) | Sí |
+
+Notas de CP-06:
+
+* La latencia se midió sobre los eventos `filete` (uno por pieza), que recorren el mismo camino que una alerta: motor → HTTP → backend → Channels → WebSocket. No hubo eventos de defecto porque el modelo no detectó defectos en el video (0 defectuosos), así que no se midió la latencia de una alerta de defecto propiamente tal.
+* Se midió en un cliente de prueba (Python), no en un navegador: no incluye el tiempo de dibujo de la alerta en pantalla.
+* Las 5 conexiones WebSocket terminaron con código 1006 al final, cuando el script detuvo el backend; durante la prueba recibieron todos los eventos.
+* Base de datos: 1.478 filetes registrados en el turno 176; la telemetría del motor indica 1.477 emitidos en su última línea, escrita poco antes del cierre.
+* La CPU se midió con psutil para todo el sistema (no con `docker stats`, porque Django y el motor corren fuera de Docker). En el equipo solo corría el contenedor `bfish-postgres`.
+* Sin HTTPS/WSS, como en CP-01 a CP-03.
 
 ---
 
@@ -206,7 +261,8 @@ Capturas adicionales: `cp01_tiempos_arranque.png` y `cp01_respuestas_http.png` (
 * **Solo PostgreSQL corre en Docker.** El informe describe todos los servicios en contenedores con `restart: always`; el prototipo usa `unless-stopped` y Django y el motor fuera de Docker. Ajustar el informe o configurar GPU en Docker (`docker-compose.gpu.yml`).
 * **CP-03 Observado por el tiempo de escritura (BUG-01).** Para resolverlo: calcular el panel del turno fuera de la transacción de escritura y reutilizar la configuración leída; luego repetir CP-03 y entregar las dos corridas.
 * **CP-04 no ejecutado.** No hay partición test, no hay imágenes de Bfish y espina y anomalía de corte no tienen ejemplos. Se necesitan imágenes propias etiquetadas (el informe pide 100, 20 por categoría) o que el equipo decida cómo adaptar el caso.
-* **CP-05, CP-06 y CP-07 pendientes** para la próxima semana, según el cronograma del equipo.
+* **CP-05 y CP-06 Observados** (16/12/2026). CP-05: identificadores breves al entrar al encuadre; se podría probar a subir `track_buffer` o bajar `new_track_thresh` en `bytetrack.yaml` y repetir. CP-06: picos de CPU sobre 75 % durante unos 35 s; para precisar la causa habría que registrar la CPU por proceso y repetir.
+* **CP-07 pendiente**, según el cronograma del equipo.
 * **Licencia AGPL-3.0 sin resolver**: falta LICENSE y avisos en un repositorio público que usa Ultralytics.
 * **Captura `dashboard_general.png` sin video** en el recuadro: repetir desde un navegador común si se quiere el video en la imagen.
 * **Advertencia menor en las pruebas unitarias sobre PostgreSQL:** al terminar, pytest no pudo borrar la base temporal `test_bfish_pruebas` porque había otra sesión abierta (aparece en `CP-02/reprueba_bug02_1440/pytest_cobertura_postgres.txt` y en `CP-02/pytest_cobertura_postgres.txt`). No afecta los resultados; la siguiente ejecución la recrea.

@@ -48,3 +48,6 @@ vision/entrenamiento/capturas/
 .idea/
 .vscode/
 
+
+# Video simulado de CP-05 (21,7 MB): se regenera con CP05_TRACKING.cmd; su MD5 queda en la evidencia.
+evidencias/CP-05/sim.mp4

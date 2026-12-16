@@ -1,0 +1,29 @@
+{
+  "resolucion": "1280x720",
+  "fps": 9,
+  "piezas_reales": 210,
+  "fotogramas": 2293,
+  "duracion_s": 254.8,
+  "velocidad_cinta_m_s": 0.5,
+  "ancho_visible_m": 1.2,
+  "velocidad_px_por_fotograma": 59.26,
+  "largo_pieza_m": 0.35,
+  "separacion_entre_piezas_m": 0.25,
+  "recortes_distintos_usados": 142,
+  "origen_imagenes": "C:\\Users\\agath\\BfishPrototipo\\datasets\\laksdata_yolo/images/val (clase filete)",
+  "semilla": 42
+}
+{
+  "piezas_reales": 210,
+  "piezas_contadas": 210,
+  "error_conteo_pct": 0.0,
+  "ids_unicos_vistos": 310,
+  "ids_extra_sobre_reales": 100,
+  "linea_virtual_x": 640.0,
+  "tracker": "bytetrack.yaml (Ultralytics)",
+  "pesos": "C:\\Users\\agath\\BfishPrototipo\\vision\\modelos\\best.pt",
+  "dispositivo": "NVIDIA GeForce GTX 1650",
+  "segundos_procesamiento": 38.1,
+  "fps_procesamiento": 60.2
+}
+CODIGO_SALIDA=0 

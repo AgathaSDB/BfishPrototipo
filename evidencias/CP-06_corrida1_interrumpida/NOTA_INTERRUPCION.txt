@@ -1,0 +1,6 @@
+Corrida 1 de CP-06 (30 min, CP06_ESTRES_30MIN.cmd)
+Inicio: 16/12/2026 11:50:14
+Detenida: 16/12/2026 11:56:27 (último registro de telemetría), a pedido del equipo a las 11:54.
+Cómo se detuvo: se cerró la ventana de la prueba y luego DETENER_DEMO.cmd terminó el backend y el motor, que habían quedado corriendo.
+El script no alcanzó a escribir resumen.json, latencias.csv, monitoreo.csv, reportes.csv ni sesiones.csv: solo quedan los registros parciales.
+No es un resultado válido de CP-06; la prueba debe repetirse completa.

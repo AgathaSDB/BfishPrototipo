@@ -1,0 +1,6 @@
+2026-12-16 20:17:00,645 INFO Streaming MJPEG disponible en http://0.0.0.0:8001/stream.mjpg
+2026-12-16 20:17:00,646 INFO Último id_track emitido: 342 (logs/ultimo_id_track.txt)
+2026-12-16 20:17:00,659 INFO Telemetría del motor en C:\Users\agath\BfishPrototipo\evidencias\CP-06\telemetria_motor.csv
+2026-12-16 20:17:00,659 INFO Cambiando a la cámara: C:\Users\agath\BfishPrototipo\evidencias\CP-05\sim.mp4
+2026-12-16 20:17:00,732 INFO Cámara conectada: archivo:sim.mp4
+2026-12-16 20:17:00,847 INFO Nuevo umbral de confianza recibido: 0.62

@@ -1,0 +1,9 @@
+Cruces registrados: 210
+Piezas distintas a las que corresponden: 210 de 210
+Piezas contadas más de una vez: 0
+Piezas sin contar: 0
+Identificadores distintos vistos: 310 (210 contados, 100 sin cruce)
+Identificadores sin cruce antes de la línea (lado izquierdo): 99; después: 1
+Detecciones por identificador sin cruce: mín 2, máx 4, mediana 2.0
+Centro x de esas detecciones: mediana 91.0 px
+Ancho de caja: mediana 80.2 px sin cruce; 266.0 px contados

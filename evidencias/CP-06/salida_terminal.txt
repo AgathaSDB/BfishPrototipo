@@ -1,0 +1,72 @@
+CP-06 en curso durante 30.0 min (turno 176)...
+{
+  "caso": "CP-06",
+  "fecha": "2026-12-16T20:47:17",
+  "duracion_s": 1800.3,
+  "id_turno": 176,
+  "sesiones": 5,
+  "video": "sim.mp4",
+  "carga_dashboard": {
+    "cp06_sup1": [
+      200,
+      0.144
+    ],
+    "cp06_sup2": [
+      200,
+      0.085
+    ],
+    "cp06_op1": [
+      200,
+      0.066
+    ],
+    "cp06_op2": [
+      200,
+      0.067
+    ],
+    "cp06_op3": [
+      200,
+      0.061
+    ]
+  },
+  "latencia_logica_ms": {
+    "mediciones": 7385,
+    "promedio": 130.9,
+    "p95": 175.3,
+    "maximo": 860.5,
+    "sobre_1000ms": 0
+  },
+  "cpu_sistema_pct": {
+    "promedio": 28.8,
+    "p95": 58.7,
+    "maximo": 91.2
+  },
+  "vram_pct": {
+    "promedio": 6.3,
+    "maximo": 6.3,
+    "total_mb": 4096.0
+  },
+  "gpu_util_pct_promedio": 27.4,
+  "fotogramas": {
+    "intervalo_s": 1802.0,
+    "fotogramas_procesados": 16137,
+    "fotogramas_esperados_9fps": 16218.0,
+    "perdida_pct": 0.499,
+    "fallos_lectura": 0,
+    "fps_promedio": 8.97,
+    "inferencia_ms_prom": 37.5,
+    "inferencia_ms_max": 102.7,
+    "filetes_emitidos": "1477",
+    "defectuosos_emitidos": "0",
+    "descartados_cola": "0"
+  },
+  "reportes": {
+    "descargas": 60,
+    "http_200": 60,
+    "segundos_promedio": 0.238,
+    "segundos_maximo": 0.526,
+    "sobre_3s": 0
+  },
+  "filetes_registrados_en_bd": 1478,
+  "errores": []
+}
+CODIGO_SALIDA=0 

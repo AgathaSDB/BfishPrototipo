@@ -1,0 +1,13 @@
+{
+  "piezas_reales": 210,
+  "piezas_contadas": 210,
+  "error_conteo_pct": 0.0,
+  "ids_unicos_vistos": 310,
+  "ids_extra_sobre_reales": 100,
+  "linea_virtual_x": 640.0,
+  "tracker": "bytetrack.yaml (Ultralytics)",
+  "pesos": "C:\\Users\\agath\\BfishPrototipo\\vision\\modelos\\best.pt",
+  "dispositivo": "NVIDIA GeForce GTX 1650",
+  "segundos_procesamiento": 38.1,
+  "fps_procesamiento": 60.2
+}

@@ -1,0 +1,2 @@
+{"id_turno": 175, "usuarios": {"cp06_sup1": "Supervisor de Calidad", "cp06_sup2": "Supervisor de Calidad", "cp06_op1": "Operario", "cp06_op2": "Operario", "cp06_op3": "Operario"}}
+2026-12-16 11:50:18,014 INFO bfish.auditoria AUDITORIA id=352 entidad=Lote_Turno registro=175 accion=Crear usuario=4 anterior=None nuevo={'codigo_lote': 'CP06-ESTRES', 'nombre_turno': 'Turno A', 'id_config': 3, 'estado': EstadoTurno.ABIERTO, 'fecha_inicio': '2026-12-16T14:50:18.002619+00:00', 'fecha_cierre': None, 'merma_balanza_kg': None}
