@@ -14,7 +14,8 @@ ancho visible a 0,5 m/s (59,3 px por fotograma), piezas de 0,35 m y
 separación de 0,25 m entre piezas.
 
 Salida en evidencias/CP-05: generador (este script), sim.mp4, muestra.jpg,
-video.json (cómo se generó), conteo.csv (cada cruce) y resultado.json.
+video.json (cómo se generó), conteo.csv (cada cruce), pistas.csv (cada detección
+seguida, para diagnosticar identificadores) y resultado.json.
 """
 
 import argparse
@@ -132,6 +133,7 @@ def contar(args, salida: Path, info: dict) -> dict:
     contados: dict[int, int] = {}
     ids_vistos: set[int] = set()
     filas = []
+    pistas = []  # cada detección seguida: fotograma, id, centro (diagnóstico de IDs extra)
     t0 = time.perf_counter()
     dispositivo = args.dispositivo if torch.cuda.is_available() else "cpu"
     for f, r in enumerate(
@@ -150,6 +152,9 @@ def contar(args, salida: Path, info: dict) -> dict:
         for caja, tid in zip(r.boxes.xyxy.tolist(), r.boxes.id.int().tolist(), strict=True):
             ids_vistos.add(tid)
             cx = (caja[0] + caja[2]) / 2
+            pistas.append(
+                [f, tid, round(cx, 1), round((caja[1] + caja[3]) / 2, 1), round(caja[2] - caja[0], 1)]
+            )
             if tid in previo and previo[tid] < linea_x <= cx and tid not in contados:
                 contados[tid] = f
                 filas.append([len(contados), tid, f, round(cx, 1)])
@@ -159,6 +164,10 @@ def contar(args, salida: Path, info: dict) -> dict:
         w = csv.writer(fh, delimiter=";")
         w.writerow(["n", "track_id", "fotograma_cruce", "centro_x"])
         w.writerows(filas)
+    with (salida / "pistas.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, delimiter=";")
+        w.writerow(["fotograma", "track_id", "centro_x", "centro_y", "ancho_caja"])
+        w.writerows(pistas)
     reales = info["piezas_reales"]
     contadas = len(contados)
     resultado = {
