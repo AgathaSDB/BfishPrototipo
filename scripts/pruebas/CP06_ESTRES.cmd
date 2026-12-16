@@ -1,6 +1,6 @@
 @echo off
 rem CP-06: estres (video a 9 fps, 5 sesiones, reportes) en la base bfish_pruebas.
-rem Requiere haber ejecutado CP-05 (usa evidencias\CP-05\sim.mp4). Dura unos 12 minutos.
+rem Requiere haber ejecutado CP-05 (usa evidencias\CP-05\sim.mp4). Dura unos 12 minutos (30 min con CP06_ESTRES_30MIN.cmd).
 title Bfish - CP-06 estres
 cd /d "%~dp0..\.."
 set PYTHONUTF8=1

@@ -453,5 +453,18 @@ def main() -> int:
     return 0
 
 
+def mantener_despierto(activo: bool) -> None:
+    """Impide que Windows suspenda el equipo durante la prueba (no cambia su configuración)."""
+    if os.name == "nt":
+        import ctypes
+
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if activo else 0))
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    mantener_despierto(True)
+    try:
+        codigo = main()
+    finally:
+        mantener_despierto(False)
+    sys.exit(codigo)
