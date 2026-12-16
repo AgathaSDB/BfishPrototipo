@@ -1,7 +1,7 @@
 # Verificación del estándar PEP 8 (Sección 5.2) con Ruff.
 line-length = 110
 target-version = "py312"
-extend-exclude = ["backend/calidad/migrations"]
+extend-exclude = ["backend/calidad/migrations", "evidencias"]  # evidencias: registros de pruebas tal como se ejecutaron
 
 [lint]
 select = ["E", "W", "F", "I", "N", "B", "UP", "BLE", "S"]
