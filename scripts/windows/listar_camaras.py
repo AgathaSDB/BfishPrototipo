@@ -1,6 +1,7 @@
 """Lista las cámaras que Windows y OpenCV ven, para elegir el índice de la webcam.
 
-Prueba los índices 0 a 5 con DirectShow (lo mismo que usa el motor de visión),
+Prueba los índices 0 a 5 con DirectShow (lo que usa el motor de visión) y con
+Media Foundation,
 guarda una foto de cada cámara que responde y escribe un resumen en
 vision/logs/camaras/camaras.txt. Uso: LISTAR_CAMARAS.cmd
 """
@@ -37,8 +38,8 @@ def dispositivos_windows() -> str:
         return f"No se pudo consultar: {exc}"
 
 
-def probar(indice: int) -> str:
-    captura = cv2.VideoCapture(indice, cv2.CAP_DSHOW)
+def probar(indice: int, api: int, etiqueta: str) -> str:
+    captura = cv2.VideoCapture(indice, api)
     if not captura.isOpened():
         captura.release()
         return "no abre"
@@ -53,7 +54,7 @@ def probar(indice: int) -> str:
     captura.release()
     if not ok or cuadro is None:
         return f"abre pero no entrega imagen ({ancho}x{alto})"
-    foto = SALIDA / f"camara_{indice}.jpg"
+    foto = SALIDA / f"camara_{indice}_{etiqueta}.jpg"
     cv2.imwrite(str(foto), cuadro)
     return f"OK {ancho}x{alto}, brillo medio {cuadro.mean():.0f}, foto {foto.name}"
 
@@ -62,11 +63,13 @@ def main() -> int:
     SALIDA.mkdir(parents=True, exist_ok=True)
     lineas = [f"Cámaras detectadas el {datetime.now():%d/%m/%Y %H:%M:%S}", ""]
     lineas += ["Windows:", dispositivos_windows(), ""]
-    lineas.append("OpenCV (DirectShow), índices 0 a 5:")
-    for indice in range(6):
-        resultado = probar(indice)
-        lineas.append(f"  índice {indice}: {resultado}")
-        print(f"índice {indice}: {resultado}", flush=True)
+    for etiqueta, api in (("dshow", cv2.CAP_DSHOW), ("msmf", cv2.CAP_MSMF)):
+        lineas.append(f"OpenCV ({etiqueta}), índices 0 a 5:")
+        for indice in range(6):
+            resultado = probar(indice, api, etiqueta)
+            lineas.append(f"  índice {indice}: {resultado}")
+            print(f"{etiqueta} índice {indice}: {resultado}", flush=True)
+        lineas.append("")
     texto = "\n".join(lineas) + "\n"
     (SALIDA / "camaras.txt").write_text(texto, encoding="utf-8")
     print(texto)
